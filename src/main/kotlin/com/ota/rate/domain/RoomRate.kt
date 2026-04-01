@@ -1,0 +1,37 @@
+package com.ota.rate.domain
+
+import com.ota.common.domain.BaseEntity
+import jakarta.persistence.Column
+import jakarta.persistence.Entity
+import jakarta.persistence.Index
+import jakarta.persistence.Table
+import java.math.BigDecimal
+import java.time.LocalDate
+
+@Entity
+@Table(
+    name = "room_rates",
+    indexes = [Index(name = "idx_room_rate_room_date", columnList = "room_id, date")],
+)
+class RoomRate(
+
+    @Column(name = "room_id", nullable = false)
+    val roomId: Long,
+
+    @Column(nullable = false)
+    val date: LocalDate,
+
+    @Column(nullable = false)
+    var price: BigDecimal,
+
+) : BaseEntity() {
+
+    init {
+        require(price >= BigDecimal.ZERO) { "가격은 0 이상이어야 합니다." }
+    }
+
+    fun changePrice(newPrice: BigDecimal) {
+        require(newPrice >= BigDecimal.ZERO) { "가격은 0 이상이어야 합니다." }
+        this.price = newPrice
+    }
+}

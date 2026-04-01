@@ -1,0 +1,50 @@
+package com.ota.inventory.domain
+
+import com.ota.common.domain.BaseEntity
+import jakarta.persistence.Column
+import jakarta.persistence.Entity
+import jakarta.persistence.Index
+import jakarta.persistence.Table
+import jakarta.persistence.UniqueConstraint
+import java.time.LocalDate
+
+@Entity
+@Table(
+    name = "room_inventories",
+    indexes = [Index(name = "idx_room_inventory_room_date", columnList = "room_id, date")],
+    uniqueConstraints = [UniqueConstraint(columnNames = ["room_id", "date"])],
+)
+class RoomInventory(
+
+    @Column(name = "room_id", nullable = false)
+    val roomId: Long,
+
+    @Column(nullable = false)
+    val date: LocalDate,
+
+    @Column(nullable = false)
+    var totalCount: Int,
+
+    @Column(nullable = false)
+    var availableCount: Int,
+
+) : BaseEntity() {
+
+    init {
+        require(totalCount >= 1) { "총 수량은 1 이상이어야 합니다." }
+        require(availableCount >= 0) { "잔여 수량은 0 이상이어야 합니다." }
+        require(availableCount <= totalCount) {
+            "잔여 수량($availableCount)은 총 수량($totalCount)을 초과할 수 없습니다."
+        }
+    }
+
+    fun decrease() {
+        require(availableCount > 0) { "재고가 없습니다. roomId=$roomId, date=$date" }
+        availableCount--
+    }
+
+    fun increase() {
+        require(availableCount < totalCount) { "재고가 이미 최대입니다." }
+        availableCount++
+    }
+}
