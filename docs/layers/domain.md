@@ -89,19 +89,30 @@ enum class AccommodationStatus {
 ## BaseEntity (공통)
 
 반복되는 `id`, `createdAt`, `updatedAt`는 `common/domain/BaseEntity.kt`에 정의한다.
-개별 Entity는 이를 상속받는다.
+개별 Entity는 이를 상속받는다. Spring Data JPA Auditing을 사용한다.
+
+**필수 조건**: `OtaApplication`에 `@EnableJpaAuditing`이 선언되어 있어야 한다.
 
 ```kotlin
 @MappedSuperclass
-abstract class BaseEntity(
+@EntityListeners(AuditingEntityListener::class)
+abstract class BaseEntity {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    val id: Long = 0L,
+    val id: Long = 0L
 
+    @CreatedDate
     @Column(nullable = false, updatable = false)
-    val createdAt: LocalDateTime = LocalDateTime.now(),
+    var createdAt: LocalDateTime = LocalDateTime.MIN
+        protected set
 
+    @LastModifiedDate
     @Column(nullable = false)
-    var updatedAt: LocalDateTime = LocalDateTime.now(),
-)
+    var updatedAt: LocalDateTime = LocalDateTime.MIN
+        protected set
+}
 ```
+
+- `@CreatedDate` / `@LastModifiedDate`로 자동 설정 — 수동으로 `LocalDateTime.now()`를 넣지 않는다
+- `protected set`으로 외부에서 직접 변경 방지
