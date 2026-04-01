@@ -21,8 +21,8 @@
 
 ## 테스트
 
-테스트 정책은 `docs/layers/test.md` 참조.
-기능 구현 시 해당 기능의 테스트를 함께 작성한다.
+TDD 원칙: 테스트를 먼저 작성하고 구현한다 (RED → GREEN → REFACTOR).
+상세 정책은 `docs/layers/test.md` 참조.
 
 ## Progress Journal
 
