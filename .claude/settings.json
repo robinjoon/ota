@@ -1,0 +1,13 @@
+{
+  "enabledPlugins": {
+    "codex@openai-codex": true
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "command": "python3 .claude/hooks/layer_doc_reminder.py"
+      }
+    ]
+  }
+}
