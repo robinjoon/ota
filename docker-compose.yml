@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: ota-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: ota
+      POSTGRES_USER: ota
+      POSTGRES_PASSWORD: ota
+    volumes:
+      - ota-postgres-data:/var/lib/postgresql/data
+
+volumes:
+  ota-postgres-data:
