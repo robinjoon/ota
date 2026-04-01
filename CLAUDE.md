@@ -19,8 +19,14 @@
 - 에러: `GlobalExceptionHandler`에서 처리, Controller에서 try-catch 금지
 - 다른 모듈 참조: ID(Long)로만, cross-module JPA association 금지
 
+## 테스트
+
+테스트 정책은 `docs/layers/test.md` 참조.
+기능 구현 시 해당 기능의 테스트를 함께 작성한다.
+
 ## Progress Journal
 
 - 위치: `docs/progress-journal/day{N}.md`
 - **Progress Journal 파일은 커밋하지 않는다.** 사용자가 직접 커밋한다.
 - 작업 종료 시 해당 일차의 저널을 갱신 또는 생성한다.
+- 초안은 AI가 작성하고, 사용자가 검토·수정한다.

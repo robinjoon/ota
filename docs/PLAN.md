@@ -1,7 +1,12 @@
 # OTA 숙박 플랫폼 개발 계획서
 
 > 총 가용 시간: ~26시간 (7일)
-> 기술 스택: Kotlin, Spring Boot 3.5, Gradle Kotlin DSL, PostgreSQL, Spring Cloud OpenFeign
+> 기술 스택: Java 21, Kotlin 1.9, Spring Boot 3.5, Gradle Kotlin DSL, PostgreSQL
+
+### 공통 규칙
+
+- **테스트**: 기능 구현 시 해당 기능의 테스트를 함께 작성한다. 상세 정책은 `docs/layers/test.md` 참조.
+- **Progress Journal**: 각 일차 작업 종료 시 AI가 초안을 작성하고, 사용자가 검토·수정한 뒤 직접 커밋한다.
 
 ---
 
@@ -10,9 +15,9 @@
 | 일차 | 가용 시간 | 테마 | 핵심 산출물 |
 |------|----------|------|-----------|
 | Day 1 | 2h | AI 하네스 구축 + 도메인 리서치 | CLAUDE.md, ArchUnit, SpringDoc, 도메인 식별 |
-| Day 2 | 2h | 설계 문서 작성 + 프로젝트 골격 | 아키텍처 문서, ERD, API 명세 초안, 패키지 구조 |
-| Day 3 | 5h | 핵심 구현 1: Extranet(숙소/객실/요금) | 파트너 숙소 등록·관리 API 완성 |
-| Day 4 | 5h | 핵심 구현 2: 검색 + 예약/취소 | 숙소 검색, 예약·취소, 동시성 제어 |
+| Day 2 | 2h | 도메인 Entity 코드 + API 명세 | 전체 도메인 Entity, API 명세 초안 |
+| Day 3 | 5h | 핵심 구현 1: Extranet(숙소/객실/요금) | 파트너 숙소 등록·관리 API + 테스트 |
+| Day 4 | 5h | 핵심 구현 2: 검색 + 예약/취소 | 숙소 검색, 예약·취소, 동시성 제어 + 테스트 |
 | Day 5 | 0h | (버퍼) | - |
 | Day 6 | 6h+ | Supplier 연동 + 가산점 항목 | 외부 공급사 통합, Admin API, 이벤트 설계 |
 | Day 7 | 6h+ | 테스트 + 문서 마무리 | 테스트 코드, 성능 테스트, Progress Journal, README |
@@ -56,46 +61,38 @@ OTA 숙박 플랫폼의 도메인 구성을 리서치하고 핵심 도메인을 
 
 ---
 
-## Day 2 — 설계 문서 + 프로젝트 골격 (2h)
+## Day 2 — 도메인 Entity 코드 + API 명세 (2h)
 
 ### 목표
-전체 도메인의 설계를 문서화하고, 코드 구조의 뼈대를 잡는다.
+도메인 모델(Entity)을 코드로 구현하고, API 명세 초안을 작성한다.
+ERD는 Entity에서 도출되므로 Entity를 먼저 작성한다 (데이터 주도가 아닌 도메인 주도).
+
+### Day 1에서 선행 완료된 것
+- 아키텍처 설계 문서 (전체)
+- 동시성 전략, 이벤트 아키텍처 설계
+- BaseEntity, ApiResponse, 패키지 골격 (booking)
 
 ### 작업 목록
 
-#### 2-1. 설계 문서 작성 (1.5h)
+#### 2-1. 도메인 Entity 코드 (1.5h)
 
-| 문서 | 내용 |
-|------|------|
-| **아키텍처 문서** (`docs/architecture.md`) | 레이어드 아키텍처 설명, 모듈 구조, 기술 선택 근거 |
-| **ERD** (`docs/erd.md`) | 전체 도메인의 테이블 설계 (Mermaid ERD) |
-| **API 명세 초안** (`docs/api-spec.md`) | 주요 API 엔드포인트 목록, Request/Response 형태 |
-| **동시성 전략** | 재고 동시 차감 처리 방식 (비관적 락 vs 낙관적 락) 설계 |
-| **이벤트 아키텍처** | 도메인 이벤트 흐름 설계 (예약 생성 → 재고 차감 → 알림 등) |
+전체 모듈의 Entity, Enum, 주요 Repository 인터페이스를 작성한다.
+각 Entity의 단위 테스트(비즈니스 로직)도 함께 작성한다.
 
-#### 2-2. 프로젝트 골격 (0.5h)
+| 모듈 | 산출물 |
+|------|--------|
+| accommodation | Accommodation, AccommodationType, AccommodationStatus + Repository |
+| room | Room, BedType + Repository |
+| rate | RoomRate + Repository |
+| inventory | RoomInventory + Repository (FOR UPDATE 쿼리 포함) |
+| booking | Booking, BookingStatus + Repository (Day 1 골격 보강) |
+| partner | Partner + Repository |
+| guest | Guest + Repository |
 
-- 패키지 구조 생성 (도메인별 패키지)
-- Base Entity (id, createdAt, updatedAt)
-- 공통 응답 래퍼 (ApiResponse)
+#### 2-2. API 명세 초안 (0.5h)
 
-```
-com.ota
-├── common/          # 공통 (에러 핸들링, 응답 래퍼, Base Entity)
-├── accommodation/   # 숙소 도메인
-│   ├── domain/
-│   ├── repository/
-│   ├── service/
-│   └── controller/
-├── room/            # 객실 도메인
-├── inventory/       # 재고 도메인
-├── rate/            # 요금 도메인
-├── booking/         # 예약 도메인
-├── partner/         # 파트너 도메인
-├── guest/           # 고객 도메인
-├── supplier/        # 외부 공급사 연동
-└── admin/           # 관리자
-```
+`docs/api-spec.md` — 주요 API 엔드포인트, Request/Response 형태 정의.
+SpringDoc이 코드에서 자동 생성하므로 초안 수준으로 작성한다.
 
 ---
 
@@ -108,10 +105,10 @@ com.ota
 
 | 시간 | 작업 | 상세 |
 |------|------|------|
-| 1.5h | **Partner + Accommodation** | 파트너 등록, 숙소 CRUD (이름, 주소, 유형, 설명, 편의시설) |
-| 1.5h | **Room + Rate** | 객실 유형 CRUD, 날짜별 요금 설정/조회 |
-| 1h | **Inventory** | 날짜별 객실 재고 설정 (파트너가 특정 날짜의 판매 가능 객실 수를 지정) |
-| 1h | **통합 테스트 (Extranet)** | Extranet 흐름 전체를 검증하는 통합 테스트 |
+| 1.5h | **Partner + Accommodation** | 파트너 등록, 숙소 CRUD + 단위 테스트 |
+| 1.5h | **Room + Rate** | 객실 유형 CRUD, 날짜별 요금 설정/조회 + 단위 테스트 |
+| 1h | **Inventory** | 날짜별 객실 재고 설정 + 단위 테스트 |
+| 1h | **Extranet 통합 테스트** | Extranet 흐름 전체를 검증하는 통합 테스트 |
 
 ### 핵심 API (Extranet)
 
@@ -134,10 +131,10 @@ PUT    /api/extranet/rooms/{id}/inventory     # 재고 설정 (날짜 범위)
 
 | 시간 | 작업 | 상세 |
 |------|------|------|
-| 2h | **숙소 검색 API** | 체크인/아웃 날짜, 지역, 인원, 가격 범위 필터링. 재고 있는 숙소만 반환. 페이징 처리 |
-| 0.5h | **요금 조회 API** | 특정 숙소의 날짜별 요금 상세 조회. 캐싱 전략 설계 (대규모 동시 요청 대응) |
-| 1.5h | **예약/취소** | 예약 생성 (재고 차감), 예약 취소 (재고 복구), 예약 상태 관리 |
-| 1h | **동시성 제어** | `SELECT FOR UPDATE`를 활용한 비관적 락으로 재고 동시 차감 방지. 동시성 테스트 작성 |
+| 1.5h | **숙소 검색 API** | 체크인/아웃 날짜, 지역, 인원, 가격 범위 필터링 + 통합 테스트 |
+| 0.5h | **요금 조회 API** | 특정 숙소의 날짜별 요금 상세 조회 |
+| 1.5h | **예약/취소** | 예약 생성 (재고 차감), 예약 취소 (재고 복구) + 단위/통합 테스트 |
+| 1.5h | **동시성 제어** | 비관적 락 구현 + 동시성 테스트 (CountDownLatch, 실제 PostgreSQL) |
 
 ### 핵심 API (고객 서비스)
 
@@ -212,13 +209,12 @@ GET    /api/bookings/{id}                     # 예약 상세
 
 | 시간 | 작업 | 상세 |
 |------|------|------|
-| 2h | **단위 테스트** | Service 레이어 단위 테스트 (핵심 비즈니스 로직 위주) |
-| 1.5h | **통합 테스트** | API 엔드포인트 통합 테스트, 예약 동시성 테스트 (CountDownLatch) |
-| 0.5h | **성능 테스트** | 요금 조회 API 부하 테스트 (간단한 스크립트 또는 k6/wrk), 결과 기록 |
-| 1h | **Progress Journal** | `docs/progress-journal.md` — 7일간의 과정 기록 종합 정리 |
-| 0.5h | **AI 활용 기록** | `docs/ai-usage.md` — Claude Code 활용 방법, 효과, 판단 기록 |
+| 1.5h | **테스트 보강** | Day 3~6에서 누락된 테스트 추가, 커버리지 확인 |
+| 1h | **성능 테스트** | 요금 조회 API 부하 테스트 (k6/wrk), 결과 기록 |
+| 1h | **ERD** | Entity에서 도출한 전체 ERD (Mermaid), 구현과의 일치 확인 |
+| 1h | **Progress Journal 종합 정리** | 매일 작성한 저널 최종 검토 |
 | 0.5h | **README 작성** | 프로젝트 소개, 실행 방법, 설계 요약, 문서 링크 |
-| 0.5h | **최종 점검** | 금지어 검색, 설계-코드 일치 확인, Swagger UI 확인, GitHub push |
+| 1h | **최종 점검** | 금지어 검색, 설계-코드 일치 확인, Swagger UI 확인, GitHub push |
 
 ---
 
@@ -274,10 +270,10 @@ layeredArchitecture()
 
 | 항목 | 계획 | 일차 |
 |------|------|------|
-| 설계 문서 (아키텍처, ERD, API 명세) | O — 전체 작성 | Day 2 |
-| 테스트 코드 | O — 단위 + 통합 + 동시성 | Day 3,4,7 |
-| 과정 기록서 (Progress Journal) | O — 매일 기록 | 매일 |
-| AI 활용 기록 | O — Claude Code 활용 상세 기록 | Day 7 |
+| 설계 문서 (아키텍처, ERD, API 명세) | O — 아키텍처 Day 1, Entity/API Day 2, ERD Day 7 | Day 1,2,7 |
+| 테스트 코드 | O — 구현과 함께 작성 (단위 + 통합 + 동시성) | Day 2,3,4,6,7 |
+| 과정 기록서 (Progress Journal) | O — 매일 AI 초안 → 사용자 검토 | 매일 |
+| AI 활용 기록 | O — Progress Journal에 통합 (매일 기록) | 매일 |
 | API 문서 자동화 (SpringDoc) | O — Day 1에서 세팅 | Day 1 |
 | 성능 테스트 결과 | O — 요금 조회 API 부하 테스트 | Day 7 |
 | Admin 관리 기능 | O — 기본 CRUD | Day 6 |
