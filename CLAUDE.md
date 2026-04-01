@@ -21,7 +21,8 @@
 
 ## 테스트
 
-TDD 원칙: 테스트를 먼저 작성하고 구현한다 (RED → GREEN → REFACTOR).
+단위 테스트는 TDD로 작성한다 (RED → GREEN → REFACTOR).
+통합/동시성/성능 테스트는 구현 후 작성한다.
 상세 정책은 `docs/layers/test.md` 참조.
 
 ## Progress Journal
