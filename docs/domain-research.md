@@ -28,11 +28,57 @@ OTA(Online Travel Agency)는 숙소 공급자와 고객을 연결하는 중개 �
 
 ---
 
-## 2. 도메인 식별
+## 2. 실제 OTA 서비스의 도메인 구조 조사
 
-실제 OTA 서비스(Booking.com, Agoda, 국내 숙박 플랫폼)의 구조를 참고하여 다음 도메인을 식별했다.
+도메인을 식별하기 전에, 실제 OTA 서비스들이 어떤 도메인 구조를 사용하는지 조사했다.
 
-### 2-1. 핵심 도메인 (Core Domain)
+### Booking.com Connectivity API
+
+Booking.com의 파트너 연동 API는 다음과 같은 도메인 구조를 갖는다:
+
+- **Property (숙소)**: 호텔, 펜션 등 숙박 시설 단위
+- **Room Type (객실 유형)**: 숙소 내의 객실 카테고리 (더블, 스위트 등). 물리적 객실 번호가 아닌 "유형"
+- **Rate Plan (요금 정책)**: 가격 구조와 조건 (유연 요금, 환불 불가 요금 등)
+- **Roomrate**: Room Type + Rate Plan + 조건(정책)의 조합. 숙소당 최대 400개
+- **Inventory (재고)**: Room Type별 날짜별 판매 가능 객실 수 (`roomstosell`)
+- **Rate (가격)**: Room Type별 날짜별 가격. 인원 기반 가격, 연박 기반 가격 등 다양한 가격 유형 지원
+
+핵심 구조: **Property → Room Type → (Rate Plan + Inventory가 별도로 관리)**. 요금과 재고가 명확히 분리되어 있다.
+
+> 출처: [Booking.com Rates & Availability API Overview](https://developers.booking.com/connectivity/docs/ari), [Managing Roomrates](https://developers.booking.com/connectivity/docs/room-type-and-rate-plan-management/managing-roomrates)
+
+### Agoda Partner API
+
+Agoda의 파트너 시스템(YCS)도 유사한 구조를 따른다:
+
+- **Property**: 숙박 시설
+- **Room Type**: 객실 유형 (호텔은 여러 개, Agoda Homes는 1개)
+- **Rate Plan**: 요금 정책 (호텔은 여러 개, Homes는 1개)
+- **Availability**: Room Type별 날짜별 판매 가능 객실 수
+- **Rate**: Rate Plan별 날짜별 가격
+
+파트너가 Availability Center에서 날짜별로 객실 수(재고)와 요금을 별도로 설정하는 구조.
+
+> 출처: [Agoda Partner Hub - Room Rates and Pricing](https://www.partnerhub.agoda.com/category/partner-help/rates-availability-and-performance/room-rates-and-pricing/), [Agoda Search API](https://developer.agoda.com/demand/docs/json-search-api)
+
+### 업계 공통 패턴
+
+호텔 예약 시스템 아키텍처를 다룬 여러 자료에서 공통적으로 확인되는 패턴:
+
+- **고객은 Room Type을 예약하고, 물리적 객실은 체크인 시 배정된다**: "guests book room types, not specific room numbers, and you assign the actual room later"
+- **재고(Inventory)와 가격(Rate)은 별도 도메인으로 분리한다**: "Separate your inventory service from your booking service. The booking service handles the user and payment data, while the inventory service strictly handles the counts."
+- **재고는 Room Type + 날짜 단위로 추적한다**: 날짜별 가용 객실 수를 관리
+- **예약(Booking)과 재고(Inventory)는 독립 서비스로 분리 가능하다**: "These domains should not share databases. Instead, they should expose clear APIs and communicate with each other using events and commands."
+
+> 출처: [Scalable Hotel Inventory System Architecture](https://developersvoice.com/blog/practical-design/scalable-hotel-inventory-system-architecture/), [System Design: Hotel Booking OTA](https://medium.com/@ankit.vashishta/system-design-hotel-booking-ota-like-booking-com-makemytrip-expedia-airbnb-etc-6e5d26e05d9e)
+
+---
+
+## 3. 도메인 식별
+
+위 조사 결과를 바탕으로, 다음 도메인을 식별했다.
+
+### 3-1. 핵심 도메인 (Core Domain)
 
 이 프로젝트의 경쟁력과 직결되는 도메인. 반드시 구현해야 한다.
 
@@ -88,7 +134,7 @@ OTA(Online Travel Agency)는 숙소 공급자와 고객을 연결하는 중개 �
   - 취소 시 재고 복구
   - 체크인 날짜 이전까지만 취소 가능
 
-### 2-2. 지원 도메인 (Supporting Domain)
+### 3-2. 지원 도메인 (Supporting Domain)
 
 핵심 도메인을 보조하는 도메인. 기본적인 CRUD 수준으로 구현한다.
 
@@ -106,7 +152,7 @@ OTA(Online Travel Agency)는 숙소 공급자와 고객을 연결하는 중개 �
 - **주요 속성**: 이름, 이메일, 연락처
 - **비즈니스 규칙**: 인증된 고객만 예약 가능 (현재 범위에서는 간소화)
 
-### 2-3. 외부 연동 도메인 (External Integration)
+### 3-3. 외부 연동 도메인 (External Integration)
 
 #### Supplier (외부 공급사)
 
@@ -121,26 +167,35 @@ OTA(Online Travel Agency)는 숙소 공급자와 고객을 연결하는 중개 �
 
 ---
 
-## 3. 도메인 분리 근거
+## 4. 도메인 분리 근거
 
-각 도메인을 별도 모듈로 분리한 이유를 기술한다. 구현 과정에서 판단이 달라지면 Progress Journal에 변경 이유를 기록한다.
+각 도메인을 별도 모듈로 분리한 이유를 기술한다. 실제 OTA 서비스의 구조 조사(섹션 2)를 근거로 한다.
+구현 과정에서 판단이 달라지면 Progress Journal에 변경 이유를 기록한다.
 
 ### Accommodation ↔ Room 분리
 
-하나의 숙소에 여러 객실 유형이 있고, 객실은 자체적인 속성(인원, 침대 유형, 편의시설)을 갖는다. 숙소 정보 변경(이름, 주소)과 객실 유형 변경(추가/삭제)은 독립적인 사유로 발생한다. 숙소와 객실을 하나의 Aggregate로 만들면 객실 하나 추가할 때 숙소 전체를 잠그게 되어 불필요한 경합이 생긴다.
+Booking.com, Agoda 모두 Property(숙소)와 Room Type(객실 유형)을 별도 엔티티로 관리한다. Booking.com에서는 `OTA_HotelInvNotif`로 Room Type을, `OTA_HotelRatePlanNotif`로 Rate Plan을 별도 생성한다.
+
+하나의 숙소에 여러 객실 유형이 있고, 객실은 자체적인 속성(인원, 침대 유형, 편의시설)을 갖는다. 숙소 정보 변경(이름, 주소)과 객실 유형 변경(추가/삭제)은 독립적인 사유로 발생한다.
+
+또한 업계에서 "고객은 객실 유형을 예약하고, 물리적 객실은 체크인 시 배정된다"는 것이 표준이다. Room은 물리적 방이 아닌 **유형**이다.
 
 ### Room ↔ Inventory / Rate 분리
 
-Room은 객실 유형의 **정적 속성**(이름, 인원, 침대)을 정의하고, Inventory와 Rate는 **날짜별로 변동하는 데이터**이다. 분리 근거:
+Booking.com의 Rates & Availability API에서 Inventory(판매 가능 객실 수)와 Rate(가격)는 명확히 분리된 도메인이다. 파트너가 날짜별로 재고(`roomstosell`)와 가격을 **별도로** 설정한다. Agoda도 Availability Center에서 객실 수와 요금을 별도 설정한다.
+
+이 분리가 필요한 기술적 이유:
 
 - **변경 빈도가 다르다**: Room 정보는 거의 바뀌지 않지만, 요금과 재고는 매일 바뀔 수 있다
 - **접근 패턴이 다르다**: Rate는 검색 시 대량 읽기 (read-heavy), Inventory는 예약 시 쓰기 경합 (write-contention)
 - **동시성 요구가 다르다**: Inventory는 비관적 락이 필요하지만 Rate는 락이 필요 없다. 하나의 테이블에 합치면 요금 조회에도 불필요한 락 경합이 발생할 수 있다
 - **캐싱 전략이 다르다**: Rate는 캐싱 대상이지만, Inventory는 실시간 정합성이 중요하여 캐싱에 부적합하다
 
+업계 아키텍처 자료에서도 "Separate your inventory service from your booking service"를 권장한다.
+
 ### Booking 독립 모듈
 
-예약은 고객(Guest) 관점의 행위이고, 숙소 관리(Extranet)와는 사용자도 흐름도 다르다. 예약이 Accommodation/Room 모듈에 의존하면 양방향 결합이 생기므로, Booking은 roomId(Long)로만 참조하고 재고 차감은 InventoryService를 통해 수행한다.
+예약은 고객(Guest) 관점의 행위이고, 숙소 관리(Extranet)와는 사용자도 흐름도 다르다. 업계에서도 "The booking service handles the user and payment data, while the inventory service strictly handles the counts"로 분리를 권장한다. Booking은 roomId(Long)로만 참조하고 재고 차감은 InventoryService를 통해 수행한다.
 
 ### Search 독립 모듈
 
@@ -160,7 +215,7 @@ Partner와 Guest는 인증 주체이지 복잡한 비즈니스 규칙을 갖지 
 
 ---
 
-## 4. 도메인 관계도 (변경 가능)
+## 5. 도메인 관계도 (변경 가능)
 
 ```
 Partner (1) ──owns──> (N) Accommodation (1) ──has──> (N) Room
@@ -178,7 +233,7 @@ Guest (1) ──makes──> (N) Booking ─────references──> Room
 
 ---
 
-## 5. 바운디드 컨텍스트 (Bounded Context)
+## 6. 바운디드 컨텍스트 (Bounded Context)
 
 | 컨텍스트 | 포함 도메인 | 책임 |
 |---------|-----------|------|
@@ -198,9 +253,9 @@ Guest (1) ──makes──> (N) Booking ─────references──> Room
 
 ---
 
-## 6. 기술적 도전과제
+## 7. 기술적 도전과제
 
-### 6-1. 동시성 제어 (재고 차감)
+### 7-1. 동시성 제어 (재고 차감)
 
 **문제**: 같은 객실, 같은 날짜에 동시에 여러 예약 요청이 들어오면 초과 판매(overbooking) 발생 가능
 
@@ -213,7 +268,7 @@ Guest (1) ──makes──> (N) Booking ─────references──> Room
 - 낙관적 락(version 컬럼): 충돌 시 재시도 필요, 높은 동시성에서 재시도 폭주 가능
 - Redis 분산 락: 인프라 복잡도 증가, 현재 프로젝트 규모에서는 과도
 
-### 6-2. 대규모 요금 조회
+### 7-2. 대규모 요금 조회
 
 **문제**: 검색 시 수많은 숙소의 날짜별 요금을 동시에 조회해야 함
 
@@ -222,7 +277,7 @@ Guest (1) ──makes──> (N) Booking ─────references──> Room
 - 검색 쿼리 최적화 (N+1 방지, 한 번의 쿼리로 다수 숙소의 요금 집계)
 - 향후 확장: 읽기 전용 캐시 레이어 도입 가능 (설계 문서에 기술)
 
-### 6-3. Supplier 통합
+### 7-3. Supplier 통합
 
 **문제**: 외부 API의 응답 형식이 자사 모델과 다르며, 장애가 전파될 수 있음
 
@@ -233,7 +288,7 @@ Guest (1) ──makes──> (N) Booking ─────references──> Room
 
 ---
 
-## 7. 구현 우선순위
+## 8. 구현 우선순위
 
 과제의 "선택과 집중" 원칙에 따라 다음 순서로 구현한다:
 
