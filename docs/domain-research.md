@@ -43,9 +43,17 @@ Booking.com의 파트너 연동 API는 다음과 같은 도메인 구조를 갖�
 - **Inventory (재고)**: Room Type별 날짜별 판매 가능 객실 수 (`roomstosell`)
 - **Rate (가격)**: Room Type별 날짜별 가격. 인원 기반 가격, 연박 기반 가격 등 다양한 가격 유형 지원
 
-핵심 구조: **Property → Room Type → (Rate Plan + Inventory가 별도로 관리)**. 요금과 재고가 명확히 분리되어 있다.
+핵심 구조: **Property → Room Type → (Rate Plan + Inventory가 별도로 관리)**. Booking.com은 재고와 요금을 명시적으로 분리하도록 가이드한다:
 
-> 출처: [Booking.com Rates & Availability API Overview](https://developers.booking.com/connectivity/docs/ari), [Managing Roomrates](https://developers.booking.com/connectivity/docs/room-type-and-rate-plan-management/managing-roomrates)
+- `rooms_to_sell`(재고)과 `rate`(가격)을 별도로 업데이트: "Keep `roomstosell` and `rate` separate. If your request includes both `roomstosell` and `rate`, we recommend putting each in its own `room` element."
+- 재고는 Room Type 전체에 적용되고, 가격은 Rate별로 적용: "`roomstosell` applies to the room as a whole, and not to an individual `rate`."
+- Roomrate는 Room Type + Rate Plan + 조건의 조합이며 숙소당 최대 400개: "A roomrate is a unique combination of room type, rate plan and conditions."
+
+![Booking.com - Managing Roomrates](images/booking-managing-roomrates.png)
+
+![Booking.com - Keep roomstosell and rate separate](images/booking-keep-roomstosell-rate-separate.png)
+
+> 출처: [Booking.com - Managing Roomrates](https://developers.booking.com/connectivity/docs/room-type-and-rate-plan-management/managing-roomrates), [Booking.com - Create or update inventory, rates and restrictions](https://developers.booking.com/connectivity/docs/b_xml-availability)
 
 ### Agoda Partner API
 
@@ -57,18 +65,25 @@ Agoda의 파트너 시스템(YCS)도 유사한 구조를 따른다:
 - **Availability**: Room Type별 날짜별 판매 가능 객실 수
 - **Rate**: Rate Plan별 날짜별 가격
 
-파트너가 Availability Center에서 날짜별로 객실 수(재고)와 요금을 별도로 설정하는 구조.
+파트너가 YCS의 Calendar 또는 Availability Center에서 Room Type별로 Availability(판매 가능 객실 수)와 Rate Plan별 가격을 **별도 필드로** 설정한다. "For each room type, edit the number of rooms available in Availability per day. For each rate plan, enter the rate."
 
-> 출처: [Agoda Partner Hub - Room Rates and Pricing](https://www.partnerhub.agoda.com/category/partner-help/rates-availability-and-performance/room-rates-and-pricing/), [Agoda Search API](https://developer.agoda.com/demand/docs/json-search-api)
+![Agoda YCS - Rates and Availability 설정 가이드](images/agoda-ycs-rates-availability.png)
+
+> 출처: [Agoda Partner Hub - How do I update my rates and availability with the Calendar?](https://partnerhub.agoda.com/how-do-i-manage-my-availability/), [How do I create a rate plan?](https://partnerhub.agoda.com/how-can-i-manage-my-rate-plans/)
 
 ### 업계 공통 패턴
 
 호텔 예약 시스템 아키텍처를 다룬 여러 자료에서 공통적으로 확인되는 패턴:
 
-- **고객은 Room Type을 예약하고, 물리적 객실은 체크인 시 배정된다**: "guests book room types, not specific room numbers, and you assign the actual room later"
-- **재고(Inventory)와 가격(Rate)은 별도 도메인으로 분리한다**: "Separate your inventory service from your booking service. The booking service handles the user and payment data, while the inventory service strictly handles the counts."
-- **재고는 Room Type + 날짜 단위로 추적한다**: 날짜별 가용 객실 수를 관리
-- **예약(Booking)과 재고(Inventory)는 독립 서비스로 분리 가능하다**: "These domains should not share databases. Instead, they should expose clear APIs and communicate with each other using events and commands."
+- **고객은 Room Type을 예약하고, 물리적 객실은 체크인 시 배정된다**: "guests book room types, not specific room numbers, and you assign the actual room later (often at check-in)"
+- **각 도메인은 DB를 공유하지 않고, API와 이벤트로 통신해야 한다**: "These domains should not share databases. Instead, they should expose clear APIs and communicate with each other using events and commands."
+- **예약(Booking)과 재고(Inventory)는 독립 서비스로 분리한다**: Hotel Listing Service, Hotel Room Inventory Service, Reservation/Booking Service가 각각 별도 DB를 갖는 구조
+
+![Room vs Room Type 구분](images/industry-room-vs-roomtype.png)
+
+![도메인 간 DB 분리 원칙](images/industry-domains-separate-db.png)
+
+![Hotel Booking System Architecture](images/industry-hotel-booking-architecture.png)
 
 > 출처: [Scalable Hotel Inventory System Architecture](https://developersvoice.com/blog/practical-design/scalable-hotel-inventory-system-architecture/), [System Design: Hotel Booking OTA](https://medium.com/@ankit.vashishta/system-design-hotel-booking-ota-like-booking-com-makemytrip-expedia-airbnb-etc-6e5d26e05d9e)
 
