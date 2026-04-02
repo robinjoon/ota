@@ -50,6 +50,7 @@ class Booking(
     init {
         require(guestCount >= 1) { "투숙 인원은 1 이상이어야 합니다." }
         require(checkOut.isAfter(checkIn)) { "체크아웃($checkOut)은 체크인($checkIn)보다 이후여야 합니다." }
+        require(totalPrice >= BigDecimal.ZERO) { "총 금액은 0 이상이어야 합니다." }
     }
 
     fun cancel() {
@@ -65,6 +66,9 @@ class Booking(
     fun complete() {
         require(status == BookingStatus.CONFIRMED) {
             "CONFIRMED 상태에서만 완료할 수 있습니다. 현재: $status"
+        }
+        require(checkIn.isBefore(LocalDate.now())) {
+            "체크인 날짜가 경과해야 완료할 수 있습니다."
         }
         status = BookingStatus.COMPLETED
     }

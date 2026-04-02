@@ -5,10 +5,14 @@ import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
+import jakarta.persistence.Index
 import jakarta.persistence.Table
 
 @Entity
-@Table(name = "accommodations")
+@Table(
+    name = "accommodations",
+    indexes = [Index(name = "idx_accommodation_status_region", columnList = "status, region")],
+)
 class Accommodation(
 
     @Column(nullable = false)
@@ -16,10 +20,10 @@ class Accommodation(
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    var type: AccommodationType,
+    val type: AccommodationType,
 
     @Column(nullable = false)
-    var region: String,
+    val region: String,
 
     @Column(nullable = false)
     var address: String,

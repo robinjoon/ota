@@ -71,7 +71,7 @@ class Accommodation(
 
 ### 핵심 원칙
 
-1. **불변식은 엔티티 내부에서 보호한다** — `approve()`, `cancel()` 등 상태 전이 메서드를 제공하고, 호출자가 직접 `status = ...`를 변경하지 못하게 한다
+1. **불변식은 엔티티 내부에서 보호한다** — `approve()`, `cancel()` 등 상태 전이 메서드를 제공한다. Kotlin + JPA(`allOpen`)에서는 `private set`이 컴파일 에러이므로 `var`를 사용하되, 외부에서 직접 setter를 호출하지 않는다 (컨벤션으로 관리)
 2. **다른 모듈 참조는 ID로** — `val partnerId: Long` (O), `val partner: Partner` (X)
 3. **`@ManyToOne`, `@OneToMany` 등 JPA 연관은 같은 모듈 내에서만** — 다른 모듈 간에는 사용하지 않는다
 4. **생성자에서 기본값 제공** — `id = 0L`, `createdAt = LocalDateTime.now()` 등

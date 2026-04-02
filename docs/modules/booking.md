@@ -50,7 +50,10 @@ class Booking(
 
     fun complete() {
         require(status == BookingStatus.CONFIRMED) {
-            "CONFIRMED 상태에서만 완료할 수 있습니다."
+            "CONFIRMED 상태에서만 완료할 수 있습니다. 현재: $status"
+        }
+        require(checkIn.isBefore(LocalDate.now())) {
+            "체크인 날짜가 경과해야 완료할 수 있습니다."
         }
         status = BookingStatus.COMPLETED
     }
