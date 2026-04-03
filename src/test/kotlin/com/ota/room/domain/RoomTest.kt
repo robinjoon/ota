@@ -36,4 +36,23 @@ class RoomTest {
             createRoom(standardOccupancy = 0)
         }
     }
+
+    @Test
+    fun `객실명은 비어 있을 수 없다`() {
+        // when & then
+        assertThrows<InvalidArgumentException> {
+            createRoom(name = "  ")
+        }
+    }
+
+    @Test
+    fun `빈 이름으로 수정하면 예외가 발생한다`() {
+        // given
+        val room = createRoom()
+
+        // when & then
+        assertThrows<InvalidArgumentException> {
+            room.updateInfo(name = "", description = null)
+        }
+    }
 }

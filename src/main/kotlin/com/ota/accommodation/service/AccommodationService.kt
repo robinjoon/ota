@@ -42,19 +42,20 @@ class AccommodationService(
 
     @Transactional(readOnly = true)
     fun findByIdAndPartnerId(id: Long, partnerId: Long): Accommodation {
-        val accommodation = findById(id)
-        verifyOwnership(accommodation, partnerId)
-        return accommodation
+        verifyOwnership(id, partnerId)
+        return findById(id)
     }
 
     @Transactional
     fun update(accommodationId: Long, partnerId: Long, command: UpdateAccommodationCommand) {
+        verifyOwnership(accommodationId, partnerId)
         val accommodation = findById(accommodationId)
-        verifyOwnership(accommodation, partnerId)
         accommodation.updateInfo(name = command.name, description = command.description)
     }
 
-    private fun verifyOwnership(accommodation: Accommodation, partnerId: Long) {
+    @Transactional(readOnly = true)
+    fun verifyOwnership(accommodationId: Long, partnerId: Long) {
+        val accommodation = findById(accommodationId)
         if (accommodation.partnerId != partnerId) {
             throw ForbiddenException(message = "자신의 숙소만 접근할 수 있습니다.")
         }

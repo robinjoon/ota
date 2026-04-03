@@ -10,7 +10,15 @@ import java.math.BigDecimal
 class RoomRateTest {
 
     @Test
-    fun `가격은 0 이상이어야 한다`() {
+    fun `가격은 0보다 커야 한다`() {
+        // when & then
+        assertThrows<InvalidArgumentException> {
+            createRoomRate(price = BigDecimal("0"))
+        }
+    }
+
+    @Test
+    fun `음수 가격이면 예외가 발생한다`() {
         // when & then
         assertThrows<InvalidArgumentException> {
             createRoomRate(price = BigDecimal("-1000"))
@@ -30,11 +38,11 @@ class RoomRateTest {
     }
 
     @Test
-    fun `변경할 가격이 0 미만이면 예외가 발생한다`() {
+    fun `변경할 가격이 0이면 예외가 발생한다`() {
         // given
         val rate = createRoomRate(price = BigDecimal("100000"))
 
         // when & then
-        assertThrows<InvalidArgumentException> { rate.changePrice(BigDecimal("-500")) }
+        assertThrows<InvalidArgumentException> { rate.changePrice(BigDecimal("0")) }
     }
 }
