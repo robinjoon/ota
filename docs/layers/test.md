@@ -32,7 +32,7 @@ class BookingTest {
     fun `CANCELLED 상태에서 취소하면 예외가 발생한다`() {
         val booking = createBooking(status = BookingStatus.CANCELLED)
 
-        assertThrows<IllegalArgumentException> { booking.cancel() }
+        assertThrows<InvalidStateException> { booking.cancel() }
     }
 }
 ```

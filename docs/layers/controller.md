@@ -57,18 +57,10 @@ class ExtranetAccommodationController(
         @RequestHeader("X-User-Id") partnerId: Long,
         @RequestBody @Valid request: CreateAccommodationRequest,
     ): ResponseEntity<ApiResponse<AccommodationResponse>> {
-        val accommodation = accommodationService.create(partnerId, request)
+        val accommodation = accommodationService.create(partnerId, request.toCommand())
         return ResponseEntity
             .status(HttpStatus.CREATED)
             .body(ApiResponse.ok(AccommodationResponse.from(accommodation)))
-    }
-
-    @GetMapping("/{id}")
-    fun findById(
-        @PathVariable id: Long,
-    ): ResponseEntity<ApiResponse<AccommodationResponse>> {
-        val accommodation = accommodationService.findById(id)
-        return ResponseEntity.ok(ApiResponse.ok(AccommodationResponse.from(accommodation)))
     }
 }
 ```
@@ -76,24 +68,48 @@ class ExtranetAccommodationController(
 ### 핵심 원칙
 
 1. **Entity를 직접 반환하지 않는다** — Response DTO로 변환. `AccommodationResponse.from(entity)` 패턴 사용
-2. **에러 처리는 Controller에서 하지 않는다** — try-catch 금지. `GlobalExceptionHandler`가 처리
+2. **에러 처리는 Controller에서 하지 않는다** — try-catch 금지. 상세는 [예외 처리 가이드](exception.md) 참조
 3. **유효성 검증은 `@Valid`로** — Request DTO에 `@NotBlank`, `@Positive` 등 JSR-303 어노테이션 사용
 4. **인증 정보는 헤더에서** — `@RequestHeader("X-User-Id")`, `@RequestHeader("X-User-Role")`
 
 ## Request/Response DTO 패턴
 
+**Request DTO**는 Controller 패키지에 위치하며, validation 어노테이션을 포함한다.
+Controller는 Request를 **Command**로 변환하여 Service에 전달한다 (Service는 Controller에 의존하지 않는다).
+
+| 위치 | 네이밍 | 역할 |
+|------|--------|------|
+| Controller | `{Action}{Resource}Request` | HTTP 요청 수신, `@Valid` 검증 |
+| Service | `{Action}{Resource}Command` | Service 입력. validation 없음, 순수 데이터 |
+| Controller | `{Resource}Response` | HTTP 응답, `from()` 팩토리로 Entity 변환 |
+
 ```kotlin
-// Request — 네이밍: {Action}{Resource}Request
+// Request (Controller) — validation 포함
 data class CreateAccommodationRequest(
-    @field:NotBlank
-    val name: String,
-
-    @field:NotNull
-    val type: AccommodationType,
-
+    @field:NotBlank val name: String,
+    @field:NotNull val type: AccommodationType,
+    @field:NotBlank val region: String,
+    @field:NotBlank val address: String,
     val description: String?,
-    val address: String?,
 )
+
+// Command (Service) — 순수 데이터
+data class CreateAccommodationCommand(
+    val name: String,
+    val type: AccommodationType,
+    val region: String,
+    val address: String,
+    val description: String?,
+)
+
+// Controller에서 변환
+val accommodation = accommodationService.create(partnerId, request.toCommand())
+
+// Request에 toCommand() 확장
+fun CreateAccommodationRequest.toCommand() = CreateAccommodationCommand(
+    name = name, type = type, region = region, address = address, description = description,
+)
+```
 
 // Response — 네이밍: {Resource}Response, from() 팩토리 메서드
 data class AccommodationResponse(
@@ -141,15 +157,3 @@ fun search(
 
 Spring `Pageable`을 그대로 사용한다. 클라이언트는 `page`, `size`, `sort` 파라미터로 제어.
 
-## 에러 코드
-
-| 코드 | HTTP Status | 의미 |
-|------|-------------|------|
-| `INVALID_REQUEST` | 400 | 요청 파라미터 유효성 오류 |
-| `UNAUTHORIZED` | 401 | 인증 필요 |
-| `FORBIDDEN` | 403 | 권한 없음 |
-| `NOT_FOUND` | 404 | 리소스 없음 |
-| `INVENTORY_NOT_AVAILABLE` | 409 | 재고 부족 |
-| `BOOKING_ALREADY_CANCELLED` | 409 | 이미 취소된 예약 |
-| `SUPPLIER_ERROR` | 502 | 외부 공급사 연동 오류 |
-| `INTERNAL_ERROR` | 500 | 서버 내부 오류 |

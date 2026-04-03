@@ -15,10 +15,12 @@
 - `jakarta.persistence.*` — JPA 어노테이션
 - `java.time.*`, `java.math.*` 등 — JDK 표준 라이브러리
 - 같은 모듈의 `domain` 패키지 내 다른 클래스
+- `com.ota.common.domain.*` — BaseEntity 등 공통 도메인
+- `com.ota.common.exception.*` — BusinessException 하위 클래스
 
 **금지하는 import:**
 - `..controller..`, `..service..`, `..repository..`, `..config..` — 다른 레이어
-- 다른 모듈의 `domain` 클래스 — 모듈 간 직접 참조 금지
+- 다른 모듈의 `domain` 클래스 — 모듈 간 직접 참조 금지 (common 제외)
 - Spring 어노테이션 (`@Service`, `@Component`, `@Transactional` 등)
 
 ## Entity 작성 패턴
@@ -52,19 +54,17 @@ class Accommodation(
 ) {
     // 상태 변경은 반드시 메서드를 통해 (직접 setter 호출 금지)
     fun approve() {
-        require(status == AccommodationStatus.PENDING) {
-            "PENDING 상태에서만 승인할 수 있습니다. 현재: $status"
+        if (status != AccommodationStatus.PENDING) {
+            throw InvalidStateException(message = "PENDING 상태에서만 승인할 수 있습니다. 현재: $status")
         }
         status = AccommodationStatus.APPROVED
-        updatedAt = LocalDateTime.now()
     }
 
-    fun cancel() {
-        require(status == AccommodationStatus.APPROVED) {
-            "APPROVED 상태에서만 비활성화할 수 있습니다. 현재: $status"
+    fun deactivate() {
+        if (status != AccommodationStatus.APPROVED) {
+            throw InvalidStateException(message = "APPROVED 상태에서만 비활성화할 수 있습니다. 현재: $status")
         }
         status = AccommodationStatus.INACTIVE
-        updatedAt = LocalDateTime.now()
     }
 }
 ```
@@ -75,6 +75,7 @@ class Accommodation(
 2. **다른 모듈 참조는 ID로** — `val partnerId: Long` (O), `val partner: Partner` (X)
 3. **`@ManyToOne`, `@OneToMany` 등 JPA 연관은 같은 모듈 내에서만** — 다른 모듈 간에는 사용하지 않는다
 4. **생성자에서 기본값 제공** — `id = 0L`, `createdAt = LocalDateTime.now()` 등
+5. **예외는 `BusinessException` 하위 클래스를 사용한다** — 상세 규칙은 [예외 처리 가이드](exception.md) 참조
 
 ## Enum 작성 패턴
 

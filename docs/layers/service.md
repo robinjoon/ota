@@ -26,6 +26,21 @@
 - `search` 모듈의 Service는 다른 모듈의 Repository를 읽기 전용으로 직접 사용 가능 (읽기 전용 조합 모듈)
 - `admin` 모듈의 Service는 다른 모듈의 Service를 통해서만 작업
 
+## Command DTO
+
+Service의 입력은 `{Action}{Resource}Command` DTO로 받는다. Service 패키지에 위치하며, validation 어노테이션 없이 순수 데이터만 담는다. Controller의 Request DTO와 분리하여 역방향 의존(service → controller)을 방지한다.
+
+```kotlin
+// service 패키지에 위치
+data class CreateAccommodationCommand(
+    val name: String,
+    val type: AccommodationType,
+    val region: String,
+    val address: String,
+    val description: String?,
+)
+```
+
 ## Service 작성 패턴
 
 ```kotlin
@@ -36,10 +51,11 @@ class AccommodationService(
 ) {
 
     @Transactional
-    fun create(partnerId: Long, request: CreateAccommodationRequest): Accommodation {
+    fun create(partnerId: Long, command: CreateAccommodationCommand): Accommodation {
+        partnerService.verifyExists(partnerId)
         val accommodation = Accommodation(
-            name = request.name,
-            type = request.type,
+            name = command.name,
+            type = command.type,
             partnerId = partnerId,
             // ...
         )
@@ -49,7 +65,7 @@ class AccommodationService(
     @Transactional
     fun approve(accommodationId: Long) {
         val accommodation = accommodationRepository.findById(accommodationId)
-            .orElseThrow { AccommodationNotFoundException(accommodationId) }
+            .orElseThrow { NotFoundException("ACCOMMODATION_NOT_FOUND", "숙소를 찾을 수 없습니다.") }
 
         accommodation.approve()  // 도메인 메서드 호출 (상태 검증은 Entity 내부)
 
@@ -69,7 +85,7 @@ class AccommodationService(
 1. **`@Transactional` 필수** — 쓰기는 `@Transactional`, 읽기는 `@Transactional(readOnly = true)`
 2. **비즈니스 규칙 검증은 Entity에 위임** — Service는 오케스트레이션만, `if (status != PENDING)` 같은 검증을 Service에 두지 않는다
 3. **이벤트 발행은 Service에서** — Entity에서 발행하지 않는다 (Entity는 Spring 의존 없음)
-4. **예외는 도메인 예외** — `AccommodationNotFoundException` 같은 비즈니스 예외를 사용. `RuntimeException`을 직접 던지지 않는다
+4. **예외는 `BusinessException` 하위 클래스를 사용한다** — 상세 규칙은 [예외 처리 가이드](exception.md) 참조
 
 ## 다른 모듈 협력 패턴
 

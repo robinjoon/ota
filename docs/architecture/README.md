@@ -17,6 +17,7 @@
 | [../layers/service.md](../layers/service.md) | `**/service/**` |
 | [../layers/controller.md](../layers/controller.md) | `**/controller/**` |
 | [../layers/repository.md](../layers/repository.md) | `**/repository/**` |
+| [../layers/exception.md](../layers/exception.md) | 예외 처리 가이드 (예외 계층, 상태코드 매핑) |
 | [../layers/test.md](../layers/test.md) | 테스트 정책 (Hook 비적용, CLAUDE.md에서 참조) |
 
 ### 모듈별 구현 가이드 (modules/) — Hook으로 강제 읽기
