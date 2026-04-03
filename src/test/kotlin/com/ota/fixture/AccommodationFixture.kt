@@ -11,7 +11,7 @@ fun createAccommodation(
     address: String = "강남구 테헤란로 1",
     description: String? = "테스트 숙소입니다",
     partnerId: Long = 1L,
-    status: AccommodationStatus = AccommodationStatus.PENDING,
+    status: AccommodationStatus = AccommodationStatus.ACTIVE,
 ) = Accommodation(
     name = name,
     type = type,

@@ -36,20 +36,13 @@ class Accommodation(
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    var status: AccommodationStatus = AccommodationStatus.PENDING,
+    var status: AccommodationStatus = AccommodationStatus.ACTIVE,
 
 ) : BaseEntity() {
 
-    fun approve() {
-        if (status != AccommodationStatus.PENDING) {
-            throw InvalidStateException(message = "PENDING 상태에서만 승인할 수 있습니다. 현재: $status")
-        }
-        status = AccommodationStatus.APPROVED
-    }
-
     fun deactivate() {
-        if (status != AccommodationStatus.APPROVED) {
-            throw InvalidStateException(message = "APPROVED 상태에서만 비활성화할 수 있습니다. 현재: $status")
+        if (status != AccommodationStatus.ACTIVE) {
+            throw InvalidStateException(message = "ACTIVE 상태에서만 비활성화할 수 있습니다. 현재: $status")
         }
         status = AccommodationStatus.INACTIVE
     }

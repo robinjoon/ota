@@ -39,7 +39,7 @@ class Accommodation(
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    var status: AccommodationStatus = AccommodationStatus.PENDING,
+    var status: AccommodationStatus = AccommodationStatus.ACTIVE,
 
     // 다른 모듈 참조: Entity가 아닌 ID
     @Column(nullable = false)
@@ -53,16 +53,9 @@ class Accommodation(
 
 ) {
     // 상태 변경은 반드시 메서드를 통해 (직접 setter 호출 금지)
-    fun approve() {
-        if (status != AccommodationStatus.PENDING) {
-            throw InvalidStateException(message = "PENDING 상태에서만 승인할 수 있습니다. 현재: $status")
-        }
-        status = AccommodationStatus.APPROVED
-    }
-
     fun deactivate() {
-        if (status != AccommodationStatus.APPROVED) {
-            throw InvalidStateException(message = "APPROVED 상태에서만 비활성화할 수 있습니다. 현재: $status")
+        if (status != AccommodationStatus.ACTIVE) {
+            throw InvalidStateException(message = "ACTIVE 상태에서만 비활성화할 수 있습니다. 현재: $status")
         }
         status = AccommodationStatus.INACTIVE
     }
@@ -81,9 +74,8 @@ class Accommodation(
 
 ```kotlin
 enum class AccommodationStatus {
-    PENDING,    // 등록 대기 (Admin 승인 전)
-    APPROVED,   // 승인됨 (고객에게 노출)
-    INACTIVE,   // 비활성 (파트너가 비활성화 또는 Admin이 반려)
+    ACTIVE,     // 활성 (파트너 등록 시 기본 상태, 고객에게 노출)
+    INACTIVE,   // 비활성 (파트너가 비활성화)
 }
 ```
 

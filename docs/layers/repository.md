@@ -131,7 +131,7 @@ N+1을 방지하기 위해 한 번의 쿼리로 숙소 + 요금 + 재고를 조�
         AND rr.date >= :checkIn AND rr.date < :checkOut
     JOIN RoomInventory ri ON ri.roomId = r.id
         AND ri.date >= :checkIn AND ri.date < :checkOut
-    WHERE a.status = 'APPROVED'
+    WHERE a.status = 'ACTIVE'
       AND (:region IS NULL OR a.region = :region)
       AND (:guestCount IS NULL OR r.maxOccupancy >= :guestCount)
     GROUP BY a.id, a.name, a.type, r.id, r.name

@@ -9,30 +9,9 @@ import org.junit.jupiter.api.assertThrows
 class AccommodationTest {
 
     @Test
-    fun `PENDING 상태에서 승인할 수 있다`() {
+    fun `ACTIVE 상태에서 비활성화할 수 있다`() {
         // given
-        val accommodation = createAccommodation(status = AccommodationStatus.PENDING)
-
-        // when
-        accommodation.approve()
-
-        // then
-        assertThat(accommodation.status).isEqualTo(AccommodationStatus.APPROVED)
-    }
-
-    @Test
-    fun `APPROVED 상태에서 승인하면 예외가 발생한다`() {
-        // given
-        val accommodation = createAccommodation(status = AccommodationStatus.APPROVED)
-
-        // when & then
-        assertThrows<InvalidStateException> { accommodation.approve() }
-    }
-
-    @Test
-    fun `APPROVED 상태에서 비활성화할 수 있다`() {
-        // given
-        val accommodation = createAccommodation(status = AccommodationStatus.APPROVED)
+        val accommodation = createAccommodation(status = AccommodationStatus.ACTIVE)
 
         // when
         accommodation.deactivate()
@@ -42,9 +21,9 @@ class AccommodationTest {
     }
 
     @Test
-    fun `PENDING 상태에서 비활성화하면 예외가 발생한다`() {
+    fun `INACTIVE 상태에서 비활성화하면 예외가 발생한다`() {
         // given
-        val accommodation = createAccommodation(status = AccommodationStatus.PENDING)
+        val accommodation = createAccommodation(status = AccommodationStatus.INACTIVE)
 
         // when & then
         assertThrows<InvalidStateException> { accommodation.deactivate() }

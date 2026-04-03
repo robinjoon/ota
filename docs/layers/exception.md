@@ -43,11 +43,11 @@ BusinessException(code, message)
 Entity에서 비즈니스 규칙 위반 시 `BusinessException` 하위 클래스를 직접 던진다.
 
 ```kotlin
-fun approve() {
-    if (status != AccommodationStatus.PENDING) {
-        throw InvalidStateException(message = "PENDING 상태에서만 승인할 수 있습니다. 현재: $status")
+fun deactivate() {
+    if (status != AccommodationStatus.ACTIVE) {
+        throw InvalidStateException(message = "ACTIVE 상태에서만 비활성화할 수 있습니다. 현재: $status")
     }
-    status = AccommodationStatus.APPROVED
+    status = AccommodationStatus.INACTIVE
 }
 
 // init 블록에서도 동일

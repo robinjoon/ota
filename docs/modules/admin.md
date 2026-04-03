@@ -29,17 +29,16 @@ admin/
 
 ```kotlin
 // X — Repository 직접 접근 (금지)
-// 이유: accommodation.approve() 내부의 상태 검증 + 이벤트 발행이 누락됨
-fun approveAccommodation(id: Long) {
+// 이유: entity 내부의 상태 검증 + 이벤트 발행이 누락됨
+fun deactivateAccommodation(id: Long) {
     val entity = accommodationRepository.findById(id).get()
-    entity.status = AccommodationStatus.APPROVED  // 검증 우회!
+    entity.status = AccommodationStatus.INACTIVE  // 검증 우회!
     accommodationRepository.save(entity)
-    // AccommodationApprovedEvent 발행 누락!
 }
 
 // O — Service를 통한 접근
-fun approveAccommodation(id: Long) {
-    accommodationService.approve(id)  // 상태 검증 + 이벤트 발행 포함
+fun deactivateAccommodation(id: Long) {
+    accommodationService.deactivate(id)  // 상태 검증 + 이벤트 발행 포함
 }
 ```
 
@@ -48,7 +47,6 @@ fun approveAccommodation(id: Long) {
 ```
 AdminController
     └──→ AdminService
-              ├──→ AccommodationService.approve(id)
               ├──→ AccommodationService.findAll(filter)
               ├──→ BookingService.findAll(filter)
               ├──→ PartnerService.findAll(filter)
@@ -63,8 +61,7 @@ AdminController
 |--------|-----|------|
 | GET | `/api/admin/accommodations` | 전체 숙소 목록 (상태별 필터링) |
 | GET | `/api/admin/accommodations/{id}` | 숙소 상세 |
-| POST | `/api/admin/accommodations/{id}/approve` | 숙소 승인 |
-| POST | `/api/admin/accommodations/{id}/reject` | 숙소 반려 |
+| POST | `/api/admin/accommodations/{id}/deactivate` | 숙소 비활성화 |
 
 ### 예약 관리
 
@@ -80,10 +77,10 @@ AdminController
 | GET | `/api/admin/partners` | 파트너 목록 |
 | POST | `/api/admin/partners/{id}/deactivate` | 파트너 비활성 |
 
-## 승인 워크플로
+## 숙소 상태 흐름
 
 ```
-[파트너]                    [Admin]                    [고객]
-숙소 등록 (PENDING) ──→ 승인 (APPROVED) ──→ 검색 결과에 노출
-                     └─→ 반려 (REJECTED) ──→ 파트너에게 사유 전달
+[파트너]                           [고객]
+숙소 등록 (ACTIVE) ──────────→ 검색 결과에 노출
+파트너/Admin 비활성화 (INACTIVE) → 검색 결과에서 제외
 ```

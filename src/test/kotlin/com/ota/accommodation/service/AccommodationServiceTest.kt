@@ -54,7 +54,7 @@ class AccommodationServiceTest {
         verify(accommodationRepository).save(captor.capture())
         assertThat(captor.firstValue.name).isEqualTo("테스트 호텔")
         assertThat(captor.firstValue.partnerId).isEqualTo(partnerId)
-        assertThat(captor.firstValue.status).isEqualTo(AccommodationStatus.PENDING)
+        assertThat(captor.firstValue.status).isEqualTo(AccommodationStatus.ACTIVE)
     }
 
     @Test

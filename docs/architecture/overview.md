@@ -38,7 +38,7 @@ com.ota
 │   ├── domain/
 │   │   ├── Accommodation.kt
 │   │   ├── AccommodationType.kt     # Enum (HOTEL, PENSION, MOTEL, ...)
-│   │   └── AccommodationStatus.kt   # Enum (PENDING, APPROVED, INACTIVE)
+│   │   └── AccommodationStatus.kt   # Enum (ACTIVE, INACTIVE)
 │   └── repository/
 │       └── AccommodationRepository.kt
 │

@@ -83,7 +83,7 @@ class AccommodationService(
 ### 핵심 원칙
 
 1. **`@Transactional` 필수** — 쓰기는 `@Transactional`, 읽기는 `@Transactional(readOnly = true)`
-2. **비즈니스 규칙 검증은 Entity에 위임** — Service는 오케스트레이션만, `if (status != PENDING)` 같은 검증을 Service에 두지 않는다
+2. **비즈니스 규칙 검증은 Entity에 위임** — Service는 오케스트레이션만, `if (status != ACTIVE)` 같은 검증을 Service에 두지 않는다
 3. **이벤트 발행은 Service에서** — Entity에서 발행하지 않는다 (Entity는 Spring 의존 없음)
 4. **예외는 `BusinessException` 하위 클래스를 사용한다** — 상세 규칙은 [예외 처리 가이드](exception.md) 참조
 
