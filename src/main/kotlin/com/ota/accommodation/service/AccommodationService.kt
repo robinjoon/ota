@@ -29,6 +29,10 @@ class AccommodationService(
         return accommodationRepository.save(accommodation)
     }
 
+    /**
+     * 내부 조회용. 소유권 검증 없음 — Controller에서 직접 호출 금지.
+     * 외부 노출 시 [findByIdAndPartnerId] 사용.
+     */
     @Transactional(readOnly = true)
     fun findById(id: Long): Accommodation {
         return accommodationRepository.findById(id)

@@ -29,17 +29,11 @@ class RoomRateService(
             roomId, dates.min(), dates.max().plusDays(1),
         ).associateBy { it.date }
 
-        val result = mutableListOf<RoomRate>()
-        for ((date, price) in command.rates) {
+        return command.rates.map { (date, price) ->
             val existing = existingRates[date]
-            if (existing != null) {
-                existing.changePrice(price)
-                result.add(existing)
-            } else {
-                result.add(roomRateRepository.save(RoomRate(roomId = roomId, date = date, price = price)))
-            }
+            existing?.apply { changePrice(price) }
+                ?: roomRateRepository.save(RoomRate(roomId = roomId, date = date, price = price))
         }
-        return result
     }
 
     @Transactional(readOnly = true)

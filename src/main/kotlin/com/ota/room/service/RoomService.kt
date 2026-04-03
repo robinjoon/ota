@@ -28,6 +28,10 @@ class RoomService(
         return roomRepository.save(room)
     }
 
+    /**
+     * 내부 조회용. 소유권 검증 없음 — Controller에서 직접 호출 금지.
+     * 외부 노출 시 [findByAccommodationId] 사용.
+     */
     @Transactional(readOnly = true)
     fun findById(id: Long): Room {
         return roomRepository.findById(id)
