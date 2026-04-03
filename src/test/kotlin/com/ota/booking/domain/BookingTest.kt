@@ -1,5 +1,7 @@
 package com.ota.booking.domain
 
+import com.ota.common.exception.InvalidArgumentException
+import com.ota.common.exception.InvalidStateException
 import com.ota.fixture.createBooking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -27,7 +29,7 @@ class BookingTest {
         val booking = createBooking(status = BookingStatus.CANCELLED)
 
         // when & then
-        assertThrows<IllegalArgumentException> { booking.cancel() }
+        assertThrows<InvalidStateException> { booking.cancel() }
     }
 
     @Test
@@ -36,7 +38,7 @@ class BookingTest {
         val booking = createBooking(status = BookingStatus.COMPLETED)
 
         // when & then
-        assertThrows<IllegalArgumentException> { booking.cancel() }
+        assertThrows<InvalidStateException> { booking.cancel() }
     }
 
     @Test
@@ -49,7 +51,7 @@ class BookingTest {
         )
 
         // when & then
-        assertThrows<IllegalArgumentException> { booking.cancel() }
+        assertThrows<InvalidStateException> { booking.cancel() }
     }
 
     @Test
@@ -78,7 +80,7 @@ class BookingTest {
         )
 
         // when & then
-        assertThrows<IllegalArgumentException> { booking.complete() }
+        assertThrows<InvalidStateException> { booking.complete() }
     }
 
     @Test
@@ -91,7 +93,7 @@ class BookingTest {
         )
 
         // when & then
-        assertThrows<IllegalArgumentException> { booking.complete() }
+        assertThrows<InvalidStateException> { booking.complete() }
     }
 
     @Test
@@ -104,13 +106,13 @@ class BookingTest {
         )
 
         // when & then
-        assertThrows<IllegalArgumentException> { booking.complete() }
+        assertThrows<InvalidStateException> { booking.complete() }
     }
 
     @Test
     fun `총 금액이 음수이면 예외가 발생한다`() {
         // when & then
-        assertThrows<IllegalArgumentException> {
+        assertThrows<InvalidArgumentException> {
             createBooking(totalPrice = BigDecimal("-1000"))
         }
     }
@@ -118,7 +120,7 @@ class BookingTest {
     @Test
     fun `투숙 인원은 1 이상이어야 한다`() {
         // when & then
-        assertThrows<IllegalArgumentException> {
+        assertThrows<InvalidArgumentException> {
             createBooking(guestCount = 0)
         }
     }
@@ -126,7 +128,7 @@ class BookingTest {
     @Test
     fun `체크아웃은 체크인보다 이후여야 한다`() {
         // when & then
-        assertThrows<IllegalArgumentException> {
+        assertThrows<InvalidArgumentException> {
             createBooking(
                 checkIn = LocalDate.of(2026, 4, 12),
                 checkOut = LocalDate.of(2026, 4, 10),

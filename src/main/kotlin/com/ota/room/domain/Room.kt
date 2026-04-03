@@ -1,6 +1,7 @@
 package com.ota.room.domain
 
 import com.ota.common.domain.BaseEntity
+import com.ota.common.exception.InvalidArgumentException
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
@@ -32,10 +33,8 @@ class Room(
 ) : BaseEntity() {
 
     init {
-        require(standardOccupancy >= 1) { "기준 인원은 1 이상이어야 합니다." }
-        require(maxOccupancy >= standardOccupancy) {
-            "최대 인원($maxOccupancy)은 기준 인원($standardOccupancy) 이상이어야 합니다."
-        }
+        if (standardOccupancy < 1) throw InvalidArgumentException(message = "기준 인원은 1 이상이어야 합니다.")
+        if (maxOccupancy < standardOccupancy) throw InvalidArgumentException(message = "최대 인원($maxOccupancy)은 기준 인원($standardOccupancy) 이상이어야 합니다.")
     }
 
     fun updateInfo(name: String, description: String?) {

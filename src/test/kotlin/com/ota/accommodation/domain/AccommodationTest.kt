@@ -3,6 +3,7 @@ package com.ota.accommodation.domain
 import com.ota.fixture.createAccommodation
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import com.ota.common.exception.InvalidStateException
 import org.junit.jupiter.api.assertThrows
 
 class AccommodationTest {
@@ -25,7 +26,7 @@ class AccommodationTest {
         val accommodation = createAccommodation(status = AccommodationStatus.APPROVED)
 
         // when & then
-        assertThrows<IllegalArgumentException> { accommodation.approve() }
+        assertThrows<InvalidStateException> { accommodation.approve() }
     }
 
     @Test
@@ -46,7 +47,7 @@ class AccommodationTest {
         val accommodation = createAccommodation(status = AccommodationStatus.PENDING)
 
         // when & then
-        assertThrows<IllegalArgumentException> { accommodation.deactivate() }
+        assertThrows<InvalidStateException> { accommodation.deactivate() }
     }
 
     @Test

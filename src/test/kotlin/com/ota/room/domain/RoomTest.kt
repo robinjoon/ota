@@ -3,6 +3,7 @@ package com.ota.room.domain
 import com.ota.fixture.createRoom
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import com.ota.common.exception.InvalidArgumentException
 import org.junit.jupiter.api.assertThrows
 
 class RoomTest {
@@ -23,7 +24,7 @@ class RoomTest {
     @Test
     fun `최대 인원은 기준 인원 이상이어야 한다`() {
         // when & then
-        assertThrows<IllegalArgumentException> {
+        assertThrows<InvalidArgumentException> {
             createRoom(standardOccupancy = 3, maxOccupancy = 2)
         }
     }
@@ -31,7 +32,7 @@ class RoomTest {
     @Test
     fun `기준 인원은 1 이상이어야 한다`() {
         // when & then
-        assertThrows<IllegalArgumentException> {
+        assertThrows<InvalidArgumentException> {
             createRoom(standardOccupancy = 0)
         }
     }

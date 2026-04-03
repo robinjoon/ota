@@ -1,6 +1,9 @@
 package com.ota.inventory.domain
 
 import com.ota.common.domain.BaseEntity
+import com.ota.common.exception.InvalidArgumentException
+import com.ota.common.exception.InvalidStateException
+import com.ota.common.exception.InventoryNotAvailableException
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.Index
@@ -31,20 +34,22 @@ class RoomInventory(
 ) : BaseEntity() {
 
     init {
-        require(totalCount >= 1) { "총 수량은 1 이상이어야 합니다." }
-        require(availableCount >= 0) { "잔여 수량은 0 이상이어야 합니다." }
-        require(availableCount <= totalCount) {
-            "잔여 수량($availableCount)은 총 수량($totalCount)을 초과할 수 없습니다."
-        }
+        if (totalCount < 1) throw InvalidArgumentException(message = "총 수량은 1 이상이어야 합니다.")
+        if (availableCount < 0) throw InvalidArgumentException(message = "잔여 수량은 0 이상이어야 합니다.")
+        if (availableCount > totalCount) throw InvalidArgumentException(message = "잔여 수량($availableCount)은 총 수량($totalCount)을 초과할 수 없습니다.")
     }
 
     fun decrease() {
-        require(availableCount > 0) { "재고가 없습니다. roomId=$roomId, date=$date" }
+        if (availableCount <= 0) {
+            throw InventoryNotAvailableException(message = "재고가 없습니다. roomId=$roomId, date=$date")
+        }
         availableCount--
     }
 
     fun increase() {
-        require(availableCount < totalCount) { "재고가 이미 최대입니다." }
+        if (availableCount >= totalCount) {
+            throw InvalidStateException(message = "재고가 이미 최대입니다.")
+        }
         availableCount++
     }
 }

@@ -1,6 +1,7 @@
 package com.ota.rate.domain
 
 import com.ota.common.domain.BaseEntity
+import com.ota.common.exception.InvalidArgumentException
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.Index
@@ -29,11 +30,11 @@ class RoomRate(
 ) : BaseEntity() {
 
     init {
-        require(price >= BigDecimal.ZERO) { "가격은 0 이상이어야 합니다." }
+        if (price < BigDecimal.ZERO) throw InvalidArgumentException(message = "가격은 0 이상이어야 합니다.")
     }
 
     fun changePrice(newPrice: BigDecimal) {
-        require(newPrice >= BigDecimal.ZERO) { "가격은 0 이상이어야 합니다." }
+        if (newPrice < BigDecimal.ZERO) throw InvalidArgumentException(message = "가격은 0 이상이어야 합니다.")
         this.price = newPrice
     }
 }

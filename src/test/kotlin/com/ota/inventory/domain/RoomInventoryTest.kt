@@ -1,5 +1,8 @@
 package com.ota.inventory.domain
 
+import com.ota.common.exception.InvalidArgumentException
+import com.ota.common.exception.InvalidStateException
+import com.ota.common.exception.InventoryNotAvailableException
 import com.ota.fixture.createInventory
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -25,7 +28,7 @@ class RoomInventoryTest {
         val inventory = createInventory(totalCount = 1, availableCount = 0)
 
         // when & then
-        assertThrows<IllegalArgumentException> { inventory.decrease() }
+        assertThrows<InventoryNotAvailableException> { inventory.decrease() }
     }
 
     @Test
@@ -46,13 +49,13 @@ class RoomInventoryTest {
         val inventory = createInventory(totalCount = 3, availableCount = 3)
 
         // when & then
-        assertThrows<IllegalArgumentException> { inventory.increase() }
+        assertThrows<InvalidStateException> { inventory.increase() }
     }
 
     @Test
     fun `총 수량은 1 이상이어야 한다`() {
         // when & then
-        assertThrows<IllegalArgumentException> {
+        assertThrows<InvalidArgumentException> {
             createInventory(totalCount = 0, availableCount = 0)
         }
     }
@@ -60,7 +63,7 @@ class RoomInventoryTest {
     @Test
     fun `잔여 수량은 총 수량을 초과할 수 없다`() {
         // when & then
-        assertThrows<IllegalArgumentException> {
+        assertThrows<InvalidArgumentException> {
             createInventory(totalCount = 2, availableCount = 3)
         }
     }

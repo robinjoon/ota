@@ -3,6 +3,7 @@ package com.ota.rate.domain
 import com.ota.fixture.createRoomRate
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import com.ota.common.exception.InvalidArgumentException
 import org.junit.jupiter.api.assertThrows
 import java.math.BigDecimal
 
@@ -11,7 +12,7 @@ class RoomRateTest {
     @Test
     fun `가격은 0 이상이어야 한다`() {
         // when & then
-        assertThrows<IllegalArgumentException> {
+        assertThrows<InvalidArgumentException> {
             createRoomRate(price = BigDecimal("-1000"))
         }
     }
@@ -34,6 +35,6 @@ class RoomRateTest {
         val rate = createRoomRate(price = BigDecimal("100000"))
 
         // when & then
-        assertThrows<IllegalArgumentException> { rate.changePrice(BigDecimal("-500")) }
+        assertThrows<InvalidArgumentException> { rate.changePrice(BigDecimal("-500")) }
     }
 }

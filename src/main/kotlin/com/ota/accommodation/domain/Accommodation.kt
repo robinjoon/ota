@@ -1,6 +1,7 @@
 package com.ota.accommodation.domain
 
 import com.ota.common.domain.BaseEntity
+import com.ota.common.exception.InvalidStateException
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
@@ -40,15 +41,15 @@ class Accommodation(
 ) : BaseEntity() {
 
     fun approve() {
-        require(status == AccommodationStatus.PENDING) {
-            "PENDING 상태에서만 승인할 수 있습니다. 현재: $status"
+        if (status != AccommodationStatus.PENDING) {
+            throw InvalidStateException(message = "PENDING 상태에서만 승인할 수 있습니다. 현재: $status")
         }
         status = AccommodationStatus.APPROVED
     }
 
     fun deactivate() {
-        require(status == AccommodationStatus.APPROVED) {
-            "APPROVED 상태에서만 비활성화할 수 있습니다. 현재: $status"
+        if (status != AccommodationStatus.APPROVED) {
+            throw InvalidStateException(message = "APPROVED 상태에서만 비활성화할 수 있습니다. 현재: $status")
         }
         status = AccommodationStatus.INACTIVE
     }

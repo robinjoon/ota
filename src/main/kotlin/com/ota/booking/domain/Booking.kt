@@ -1,6 +1,8 @@
 package com.ota.booking.domain
 
 import com.ota.common.domain.BaseEntity
+import com.ota.common.exception.InvalidArgumentException
+import com.ota.common.exception.InvalidStateException
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
@@ -48,27 +50,27 @@ class Booking(
 ) : BaseEntity() {
 
     init {
-        require(guestCount >= 1) { "투숙 인원은 1 이상이어야 합니다." }
-        require(checkOut.isAfter(checkIn)) { "체크아웃($checkOut)은 체크인($checkIn)보다 이후여야 합니다." }
-        require(totalPrice >= BigDecimal.ZERO) { "총 금액은 0 이상이어야 합니다." }
+        if (guestCount < 1) throw InvalidArgumentException(message = "투숙 인원은 1 이상이어야 합니다.")
+        if (!checkOut.isAfter(checkIn)) throw InvalidArgumentException(message = "체크아웃($checkOut)은 체크인($checkIn)보다 이후여야 합니다.")
+        if (totalPrice < BigDecimal.ZERO) throw InvalidArgumentException(message = "총 금액은 0 이상이어야 합니다.")
     }
 
     fun cancel() {
-        require(status == BookingStatus.CONFIRMED) {
-            "CONFIRMED 상태에서만 취소할 수 있습니다. 현재: $status"
+        if (status != BookingStatus.CONFIRMED) {
+            throw InvalidStateException(message = "CONFIRMED 상태에서만 취소할 수 있습니다. 현재: $status")
         }
-        require(checkIn.isAfter(LocalDate.now())) {
-            "체크인 날짜 이전에만 취소할 수 있습니다."
+        if (!checkIn.isAfter(LocalDate.now())) {
+            throw InvalidStateException(message = "체크인 날짜 이전에만 취소할 수 있습니다.")
         }
         status = BookingStatus.CANCELLED
     }
 
     fun complete() {
-        require(status == BookingStatus.CONFIRMED) {
-            "CONFIRMED 상태에서만 완료할 수 있습니다. 현재: $status"
+        if (status != BookingStatus.CONFIRMED) {
+            throw InvalidStateException(message = "CONFIRMED 상태에서만 완료할 수 있습니다. 현재: $status")
         }
-        require(checkIn.isBefore(LocalDate.now())) {
-            "체크인 날짜가 경과해야 완료할 수 있습니다."
+        if (!checkIn.isBefore(LocalDate.now())) {
+            throw InvalidStateException(message = "체크인 날짜가 경과해야 완료할 수 있습니다.")
         }
         status = BookingStatus.COMPLETED
     }
