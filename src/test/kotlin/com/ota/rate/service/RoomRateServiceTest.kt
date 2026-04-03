@@ -48,7 +48,7 @@ class RoomRateServiceTest {
         // given
         val room = createRoom(accommodationId = accommodationId)
         whenever(roomService.findById(roomId)).thenReturn(room)
-        whenever(roomRateRepository.findByRoomIdAndDateRange(eq(roomId), any(), any())).thenReturn(emptyList())
+        whenever(roomRateRepository.findByRoomIdAndDateIn(eq(roomId), any())).thenReturn(emptyList())
         whenever(roomRateRepository.save(any<RoomRate>())).thenAnswer { it.arguments[0] }
 
         val command = SetRatesCommand(
@@ -74,7 +74,7 @@ class RoomRateServiceTest {
 
         val date = LocalDate.of(2026, 4, 10)
         val existingRate = createRoomRate(roomId = roomId, date = date, price = BigDecimal("80000"))
-        whenever(roomRateRepository.findByRoomIdAndDateRange(eq(roomId), any(), any()))
+        whenever(roomRateRepository.findByRoomIdAndDateIn(eq(roomId), any()))
             .thenReturn(listOf(existingRate))
 
         val command = SetRatesCommand(

@@ -67,4 +67,47 @@ class RoomInventoryTest {
             createInventory(totalCount = 2, availableCount = 3)
         }
     }
+
+    @Test
+    fun `잔여 수량은 0 미만일 수 없다`() {
+        // when & then
+        assertThrows<InvalidArgumentException> {
+            createInventory(totalCount = 3, availableCount = -1)
+        }
+    }
+
+    @Test
+    fun `총 수량 변경 시 기예약 수량이 보존된다`() {
+        // given
+        val inventory = createInventory(totalCount = 5, availableCount = 3) // 2개 예약됨
+
+        // when
+        inventory.changeTotalCount(10)
+
+        // then
+        assertThat(inventory.totalCount).isEqualTo(10)
+        assertThat(inventory.availableCount).isEqualTo(8) // 10 - 2 = 8
+    }
+
+    @Test
+    fun `총 수량을 예약된 수량보다 적게 변경하면 예외가 발생한다`() {
+        // given
+        val inventory = createInventory(totalCount = 5, availableCount = 2) // 3개 예약됨
+
+        // when & then
+        assertThrows<InvalidStateException> {
+            inventory.changeTotalCount(2) // 예약 3개인데 총 수량 2로 줄이려 함
+        }
+    }
+
+    @Test
+    fun `총 수량 변경 시 0 이하이면 예외가 발생한다`() {
+        // given
+        val inventory = createInventory(totalCount = 5, availableCount = 5)
+
+        // when & then
+        assertThrows<InvalidArgumentException> {
+            inventory.changeTotalCount(0)
+        }
+    }
 }

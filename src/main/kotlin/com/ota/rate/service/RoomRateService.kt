@@ -24,10 +24,8 @@ class RoomRateService(
         }
         verifyRoomOwnership(roomId, partnerId)
 
-        val dates = command.rates.keys.toList()
-        val existingRates = roomRateRepository.findByRoomIdAndDateRange(
-            roomId, dates.min(), dates.max().plusDays(1),
-        ).associateBy { it.date }
+        val existingRates = roomRateRepository.findByRoomIdAndDateIn(roomId, command.rates.keys)
+            .associateBy { it.date }
 
         return command.rates.map { (date, price) ->
             val existing = existingRates[date]

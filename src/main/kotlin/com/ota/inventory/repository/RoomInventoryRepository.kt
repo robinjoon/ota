@@ -42,4 +42,6 @@ interface RoomInventoryRepository : JpaRepository<RoomInventory, Long> {
     ): List<RoomInventory>
 
     fun findByRoomIdAndDate(roomId: Long, date: LocalDate): RoomInventory?
+
+    fun findByRoomIdAndDateIn(roomId: Long, dates: Collection<LocalDate>): List<RoomInventory>
 }

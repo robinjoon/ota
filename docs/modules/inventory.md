@@ -10,6 +10,8 @@
 
 ```
 inventory/
+├── controller/
+│   └── ExtranetInventoryController.kt
 ├── domain/
 │   └── RoomInventory.kt
 ├── service/
@@ -17,8 +19,6 @@ inventory/
 └── repository/
     └── RoomInventoryRepository.kt
 ```
-
-controller는 없다. 재고 설정은 Extranet(accommodation 모듈)을 통해, 재고 차감은 BookingService를 통해 이루어진다.
 
 ## Entity
 
@@ -30,53 +30,48 @@ controller는 없다. 재고 설정은 Extranet(accommodation 모듈)을 통해,
     uniqueConstraints = [UniqueConstraint(columnNames = ["room_id", "date"])]
 )
 class RoomInventory(
-    // ...
     val roomId: Long,            // Room 엔티티 ID 참조 (Entity 참조 아님)
     val date: LocalDate,
     var totalCount: Int,         // 파트너가 설정한 총 객실 수
     var availableCount: Int,     // 현재 예약 가능한 객실 수
 ) {
-    fun decrease() {
-        require(availableCount > 0) { "재고가 없습니다. roomId=$roomId, date=$date" }
-        availableCount--
-    }
-
-    fun increase() {
-        require(availableCount < totalCount) { "재고가 이미 최대입니다." }
-        availableCount++
-    }
+    fun decrease() { ... }       // 예약 시 차감
+    fun increase() { ... }       // 취소 시 복구
+    fun changeTotalCount(newTotalCount: Int) { ... }  // 파트너 재고 설정
 }
 ```
+
+### changeTotalCount — 기예약 수량 보존
+
+파트너가 총 수량을 변경할 때, 이미 예약된 수량을 보존한다:
+
+```kotlin
+fun changeTotalCount(newTotalCount: Int) {
+    val reserved = totalCount - availableCount
+    // 새 총 수량이 예약 수량보다 적으면 예외
+    totalCount = newTotalCount
+    availableCount = newTotalCount - reserved
+}
+```
+
+예: `totalCount=5, availableCount=3` (2개 예약) → `changeTotalCount(10)` → `totalCount=10, availableCount=8`
 
 ## 동시성 제어: 비관적 락
 
 ### 재고 차감 (예약 시)
 
 ```kotlin
-@Service
-class InventoryService(
-    private val inventoryRepository: RoomInventoryRepository,
-) {
-    /**
-     * 예약 시 재고 차감. 반드시 트랜잭션 내에서 호출되어야 한다.
-     * BookingService.createBooking()의 트랜잭션에 참여한다.
-     */
-    @Transactional
-    fun decreaseStock(roomId: Long, checkIn: LocalDate, checkOut: LocalDate) {
-        // 1. FOR UPDATE로 행 잠금 (ORDER BY room_id, date — 데드락 방지)
-        val inventories = inventoryRepository.findByRoomIdAndDateRangeForUpdate(
-            roomId, checkIn, checkOut
-        )
+@Transactional
+fun decreaseStock(roomId: Long, checkIn: LocalDate, checkOut: LocalDate) {
+    // 1. FOR UPDATE로 행 잠금 (ORDER BY room_id, date — 데드락 방지)
+    val inventories = inventoryRepository.findByRoomIdAndDateRangeForUpdate(roomId, checkIn, checkOut)
 
-        // 2. 전 기간 재고 존재 여부 확인
-        val expectedDays = ChronoUnit.DAYS.between(checkIn, checkOut).toInt()
-        require(inventories.size == expectedDays) {
-            "요금 또는 재고가 설정되지 않은 날짜가 있습니다."
-        }
+    // 2. 전 기간 재고 존재 여부 확인
+    val expectedDays = ChronoUnit.DAYS.between(checkIn, checkOut).toInt()
+    require(inventories.size == expectedDays) { "재고가 설정되지 않은 날짜가 있습니다." }
 
-        // 3. 각 날짜의 재고 차감 (Entity 메서드 호출)
-        inventories.forEach { it.decrease() }
-    }
+    // 3. 각 날짜의 재고 차감 (Entity 메서드 호출)
+    inventories.forEach { it.decrease() }
 }
 ```
 
@@ -100,23 +95,26 @@ fun restoreStock(roomId: Long, checkIn: LocalDate, checkOut: LocalDate) {
 }
 ```
 
-### 재고 일괄 설정 (파트너)
+### 재고 일괄 설정 (파트너 Extranet)
+
+파트너가 날짜별 총 객실 수를 설정한다. 비관적 락 불필요 (Extranet 동시성은 낮음).
 
 ```kotlin
 @Transactional
-fun setInventory(roomId: Long, startDate: LocalDate, endDate: LocalDate, totalCount: Int) {
-    var date = startDate
-    while (date < endDate) {
-        val inventory = inventoryRepository.findByRoomIdAndDate(roomId, date)
-            ?: RoomInventory(roomId = roomId, date = date, totalCount = 0, availableCount = 0)
-
-        inventory.totalCount = totalCount
-        inventory.availableCount = totalCount  // 기존 예약 없는 경우
-        inventoryRepository.save(inventory)
-        date = date.plusDays(1)
-    }
+fun setInventory(roomId: Long, partnerId: Long, command: SetInventoryCommand): List<RoomInventory> {
+    verifyRoomOwnership(roomId, partnerId)
+    // bulk read + upsert (Rate 모듈과 동일 패턴)
+    // 기존 재고가 있으면 changeTotalCount()로 기예약 보존
+    // 없으면 신규 생성
 }
 ```
+
+## API (Extranet)
+
+| Method | URL | 설명 |
+|--------|-----|------|
+| PUT | `/api/extranet/rooms/{roomId}/inventory` | 날짜별 재고 일괄 설정 |
+| GET | `/api/extranet/rooms/{roomId}/inventory` | 재고 조회 (날짜 범위) |
 
 ## 데드락 방지 상세
 

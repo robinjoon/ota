@@ -24,4 +24,6 @@ interface RoomRateRepository : JpaRepository<RoomRate, Long> {
     ): List<RoomRate>
 
     fun findByRoomIdAndDate(roomId: Long, date: LocalDate): RoomRate?
+
+    fun findByRoomIdAndDateIn(roomId: Long, dates: Collection<LocalDate>): List<RoomRate>
 }
