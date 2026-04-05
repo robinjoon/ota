@@ -26,4 +26,19 @@ interface RoomRateRepository : JpaRepository<RoomRate, Long> {
     fun findByRoomIdAndDate(roomId: Long, date: LocalDate): RoomRate?
 
     fun findByRoomIdAndDateIn(roomId: Long, dates: Collection<LocalDate>): List<RoomRate>
+
+    @Query(
+        """
+        SELECT rr FROM RoomRate rr
+        WHERE rr.roomId IN :roomIds
+          AND rr.date >= :checkIn
+          AND rr.date < :checkOut
+        ORDER BY rr.roomId, rr.date
+        """
+    )
+    fun findByRoomIdsAndDateRange(
+        @Param("roomIds") roomIds: Collection<Long>,
+        @Param("checkIn") checkIn: LocalDate,
+        @Param("checkOut") checkOut: LocalDate,
+    ): List<RoomRate>
 }
