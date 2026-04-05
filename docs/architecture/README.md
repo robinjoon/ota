@@ -9,6 +9,7 @@
 | [event.md](event.md) | 이벤트 기반 아키텍처 설계 |
 | [security.md](security.md) | 인증/인가 설계 |
 | [monitoring.md](monitoring.md) | 모니터링 설계 |
+| [concurrency.md](concurrency.md) | 동시성 제어 전략 의사결정 (대안 비교 + 비관적 락 선택 근거) |
 
 ### 레이어별 구현 가이드 (layers/) — Hook으로 강제 읽기
 | 문서 | 트리거 경로 |
