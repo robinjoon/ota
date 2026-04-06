@@ -1,7 +1,7 @@
 package com.ota.search.repository
 
-import com.ota.accommodation.domain.AccommodationStatus
-import com.ota.accommodation.domain.AccommodationType
+import com.ota.common.domain.AccommodationStatus
+import com.ota.common.domain.AccommodationType
 import com.ota.search.dto.SearchResult
 import jakarta.persistence.EntityManager
 import org.springframework.data.domain.Page

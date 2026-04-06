@@ -6,7 +6,7 @@ import com.ota.common.exception.ForbiddenException
 import com.ota.common.exception.NotFoundException
 import com.ota.guest.service.GuestService
 import com.ota.inventory.service.InventoryService
-import com.ota.rate.repository.RoomRateRepository
+import com.ota.rate.service.RoomRateService
 import com.ota.room.service.RoomService
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
@@ -21,23 +21,22 @@ class BookingService(
     private val inventoryService: InventoryService,
     private val guestService: GuestService,
     private val roomService: RoomService,
-    private val roomRateRepository: RoomRateRepository,
+    private val roomRateService: RoomRateService,
 ) {
 
     @Transactional
     fun createBooking(guestId: Long, command: CreateBookingCommand): Booking {
         guestService.verifyExists(guestId)
-        val room = roomService.findById(command.roomId)
+        val accommodationId = roomService.getAccommodationId(command.roomId)
 
-        val rates = roomRateRepository.findByRoomIdAndDateRange(command.roomId, command.checkIn, command.checkOut)
-        val totalPrice = rates.sumOf { it.price }
+        val totalPrice = roomRateService.calculateTotalPrice(command.roomId, command.checkIn, command.checkOut)
 
         inventoryService.decreaseStock(command.roomId, command.checkIn, command.checkOut)
 
         val booking = Booking(
             guestId = guestId,
             roomId = command.roomId,
-            accommodationId = room.accommodationId,
+            accommodationId = accommodationId,
             checkIn = command.checkIn,
             checkOut = command.checkOut,
             guestCount = command.guestCount,

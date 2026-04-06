@@ -10,10 +10,9 @@
 
 ```
 supplier/
-├── client/         # OpenFeign 인터페이스 (외부 API 호출)
+├── client/         # SupplierClient 인터페이스 + Mock 구현체
 ├── adapter/        # Anti-Corruption Layer (외부 모델 → 자사 모델 변환)
-├── dto/            # Supplier 측 응답 DTO (외부 모델)
-└── config/         # Feign 설정, 타임아웃, Fallback
+└── dto/            # Supplier 측 응답 DTO (외부 모델)
 ```
 
 ### 금지 사항
@@ -23,26 +22,53 @@ supplier/
 - **domain 패키지 금지** — 표준 도메인 구조를 따르지 않음
 - **service 패키지 금지** — 비즈니스 로직이 아닌 연동/변환 로직만 존재
 
-## OpenFeign 클라이언트
+## 클라이언트 인터페이스 패턴
+
+HTTP 클라이언트 구현체에 의존하지 않도록 **순수 인터페이스**로 정의한다. 실제 외부 API가 존재하지 않는 현재 단계에서는 Mock 구현체를 제공하며, 추후 실제 연동 시 OpenFeign/RestClient/WebClient 등 어떤 HTTP 클라이언트든 동일한 인터페이스를 구현하면 된다.
 
 ```kotlin
-@FeignClient(
-    name = "supplier-api",
-    url = "\${supplier.api.url}",
-    configuration = [SupplierFeignConfig::class],
-    fallbackFactory = SupplierClientFallbackFactory::class,
-)
 interface SupplierClient {
 
-    @GetMapping("/properties/search")
     fun searchProperties(
-        @RequestParam checkIn: LocalDate,
-        @RequestParam checkOut: LocalDate,
-        @RequestParam region: String?,
-        @RequestParam guestCount: Int?,
+        checkIn: LocalDate,
+        checkOut: LocalDate,
+        region: String?,
+        guestCount: Int?,
     ): SupplierSearchResponse
 }
 ```
+
+### Mock 구현체
+
+실제 Supplier API가 없으므로 `@Component`로 등록된 Mock 구현체를 제공한다.
+
+```kotlin
+@Component
+class MockSupplierClient : SupplierClient {
+
+    override fun searchProperties(
+        checkIn: LocalDate,
+        checkOut: LocalDate,
+        region: String?,
+        guestCount: Int?,
+    ): SupplierSearchResponse {
+        // 더미 숙소 데이터 생성 및 필터링
+        return SupplierSearchResponse(properties = filtered)
+    }
+}
+```
+
+### 실제 API 연동 시 확장 방향
+
+실제 외부 Supplier API가 제공되면 HTTP 클라이언트 구현체로 교체한다.
+
+| 방식 | 설명 |
+|------|------|
+| OpenFeign | `@FeignClient` + FallbackFactory로 인터페이스 구현 |
+| RestClient | Spring 6.1+ RestClient로 직접 구현 |
+| WebClient | 비동기 호출이 필요한 경우 |
+
+어떤 방식이든 `SupplierClient` 인터페이스를 구현하면 SearchService 변경 없이 교체 가능하다.
 
 ## Anti-Corruption Layer (ACL)
 
@@ -50,21 +76,19 @@ interface SupplierClient {
 
 ```kotlin
 @Component
-class SupplierAdapterImpl : SupplierAdapter {
+class SupplierAdapter {
 
-    override fun toSearchResults(
-        properties: List<SupplierProperty>,
-        checkIn: LocalDate,
-        checkOut: LocalDate,
-    ): List<SearchResult> {
+    fun toSearchResults(properties: List<SupplierProperty>): List<SupplierSearchResult> {
         return properties.map { property ->
-            SearchResult(
+            SupplierSearchResult(
                 accommodationId = "SUP_${property.supplierId}_${property.propertyId}",
-                name = property.propertyName,
-                type = mapAccommodationType(property.propertyType),
-                roomName = property.roomTypes.firstOrNull()?.name ?: "Standard",
+                accommodationName = property.propertyName,
+                accommodationType = mapAccommodationType(property.propertyType),
+                region = property.region,
+                address = property.address,
+                roomName = property.roomName,
+                maxOccupancy = property.maxOccupancy,
                 totalPrice = property.totalPrice,
-                source = SearchSource.SUPPLIER,
             )
         }
     }
@@ -92,69 +116,14 @@ class SupplierAdapterImpl : SupplierAdapter {
 
 ## 장애 격리
 
-### Fallback
-
-```kotlin
-@Component
-class SupplierClientFallbackFactory : FallbackFactory<SupplierClient> {
-    private val log = LoggerFactory.getLogger(this::class.java)
-
-    override fun create(cause: Throwable): SupplierClient {
-        log.warn("Supplier API 호출 실패, fallback 적용: ${cause.message}")
-        return object : SupplierClient {
-            override fun searchProperties(
-                checkIn: LocalDate, checkOut: LocalDate,
-                region: String?, guestCount: Int?,
-            ) = SupplierSearchResponse(properties = emptyList())
-        }
-    }
-}
-```
-
-### 타임아웃 설정
-
-```kotlin
-@Configuration
-class SupplierFeignConfig {
-    @Bean
-    fun options() = Request.Options(
-        1, TimeUnit.SECONDS,    // Connect timeout: 1초
-        3, TimeUnit.SECONDS,    // Read timeout: 3초
-        true,
-    )
-}
-```
+Supplier 장애가 전체 검색에 영향을 주면 안 된다. 장애 격리는 **SearchService 호출 측에서 처리**한다.
 
 ### 규칙
 
-| 규칙 | 이유 |
-|------|------|
-| Connect 1초 + Read 3초 타임아웃 | Supplier 지연이 전체 응답에 영향 금지 |
-| 실패 시 빈 리스트 반환 | 자사 검색 결과에는 영향 없어야 함 |
-| 모든 호출 로깅 (성공/실패/응답시간) | 운영 모니터링 |
+| 규칙 | 구현 위치 | 이유 |
+|------|----------|------|
+| 3초 타임아웃 | SearchService (`CompletableFuture.get(3, SECONDS)`) | Supplier 지연이 전체 응답에 영향 금지 |
+| 실패 시 빈 리스트 반환 | SearchService (`catch → emptyList()`) | 자사 검색 결과에는 영향 없어야 함 |
+| 호출 로깅 | MockSupplierClient | 운영 모니터링 |
 
-## Mock Supplier (개발/테스트)
-
-실제 Supplier API가 없으므로 Mock을 제공한다.
-
-```kotlin
-@Profile("local")
-@RestController
-@RequestMapping("/mock/supplier")
-class SupplierMockController {
-
-    @GetMapping("/properties/search")
-    fun search(
-        @RequestParam checkIn: LocalDate,
-        @RequestParam checkOut: LocalDate,
-        @RequestParam(required = false) region: String?,
-        @RequestParam(required = false) guestCount: Int?,
-    ): SupplierSearchResponse {
-        return SupplierSearchResponse(
-            properties = generateMockProperties(checkIn, checkOut)
-        )
-    }
-}
-```
-
-테스트에서는 WireMock 사용을 권장한다.
+테스트에서는 인터페이스를 직접 Mock하여 사용한다.

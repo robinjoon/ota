@@ -62,8 +62,8 @@ class InventoryService(
     }
 
     private fun verifyRoomOwnership(roomId: Long, partnerId: Long) {
-        val room = roomService.findById(roomId)
-        accommodationService.verifyOwnership(room.accommodationId, partnerId)
+        val accommodationId = roomService.getAccommodationId(roomId)
+        accommodationService.verifyOwnership(accommodationId, partnerId)
     }
 }
 

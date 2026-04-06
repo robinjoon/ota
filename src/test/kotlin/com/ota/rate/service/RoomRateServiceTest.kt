@@ -3,7 +3,6 @@ package com.ota.rate.service
 import com.ota.accommodation.service.AccommodationService
 import com.ota.common.exception.ForbiddenException
 import com.ota.common.exception.InvalidArgumentException
-import com.ota.fixture.createRoom
 import com.ota.fixture.createRoomRate
 import com.ota.rate.domain.RoomRate
 import com.ota.rate.repository.RoomRateRepository
@@ -46,8 +45,7 @@ class RoomRateServiceTest {
     @Test
     fun `날짜별 요금을 일괄 설정할 수 있다 - 신규 생성`() {
         // given
-        val room = createRoom(accommodationId = accommodationId)
-        whenever(roomService.findById(roomId)).thenReturn(room)
+        whenever(roomService.getAccommodationId(roomId)).thenReturn(accommodationId)
         whenever(roomRateRepository.findByRoomIdAndDateIn(eq(roomId), any())).thenReturn(emptyList())
         whenever(roomRateRepository.save(any<RoomRate>())).thenAnswer { it.arguments[0] }
 
@@ -69,8 +67,7 @@ class RoomRateServiceTest {
     @Test
     fun `기존 요금이 있으면 날짜별로 가격을 변경한다`() {
         // given
-        val room = createRoom(accommodationId = accommodationId)
-        whenever(roomService.findById(roomId)).thenReturn(room)
+        whenever(roomService.getAccommodationId(roomId)).thenReturn(accommodationId)
 
         val date = LocalDate.of(2026, 4, 10)
         val existingRate = createRoomRate(roomId = roomId, date = date, price = BigDecimal("80000"))
@@ -91,8 +88,7 @@ class RoomRateServiceTest {
     @Test
     fun `다른 파트너의 객실 요금을 설정하면 예외가 발생한다`() {
         // given
-        val room = createRoom(accommodationId = accommodationId)
-        whenever(roomService.findById(roomId)).thenReturn(room)
+        whenever(roomService.getAccommodationId(roomId)).thenReturn(accommodationId)
         doThrow(ForbiddenException(message = "자신의 숙소만 접근할 수 있습니다."))
             .whenever(accommodationService).verifyOwnership(accommodationId, partnerId)
 
@@ -120,8 +116,7 @@ class RoomRateServiceTest {
     @Test
     fun `날짜 범위로 요금을 조회할 수 있다`() {
         // given
-        val room = createRoom(accommodationId = accommodationId)
-        whenever(roomService.findById(roomId)).thenReturn(room)
+        whenever(roomService.getAccommodationId(roomId)).thenReturn(accommodationId)
 
         val checkIn = LocalDate.of(2026, 4, 10)
         val checkOut = LocalDate.of(2026, 4, 13)
@@ -142,8 +137,7 @@ class RoomRateServiceTest {
     @Test
     fun `다른 파트너의 객실 요금을 조회하면 예외가 발생한다`() {
         // given
-        val room = createRoom(accommodationId = accommodationId)
-        whenever(roomService.findById(roomId)).thenReturn(room)
+        whenever(roomService.getAccommodationId(roomId)).thenReturn(accommodationId)
         doThrow(ForbiddenException(message = "자신의 숙소만 접근할 수 있습니다."))
             .whenever(accommodationService).verifyOwnership(accommodationId, partnerId)
 

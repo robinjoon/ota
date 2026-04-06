@@ -1,7 +1,7 @@
 package com.ota.booking
 
 import com.ota.accommodation.domain.Accommodation
-import com.ota.accommodation.domain.AccommodationType
+import com.ota.common.domain.AccommodationType
 import com.ota.accommodation.repository.AccommodationRepository
 import com.ota.booking.service.BookingService
 import com.ota.booking.service.CreateBookingCommand

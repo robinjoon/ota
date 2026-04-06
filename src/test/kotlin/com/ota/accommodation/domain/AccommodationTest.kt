@@ -1,5 +1,6 @@
 package com.ota.accommodation.domain
 
+import com.ota.common.domain.AccommodationStatus
 import com.ota.fixture.createAccommodation
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test

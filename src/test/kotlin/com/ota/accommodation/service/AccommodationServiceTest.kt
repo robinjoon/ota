@@ -1,8 +1,8 @@
 package com.ota.accommodation.service
 
 import com.ota.accommodation.domain.Accommodation
-import com.ota.accommodation.domain.AccommodationStatus
-import com.ota.accommodation.domain.AccommodationType
+import com.ota.common.domain.AccommodationStatus
+import com.ota.common.domain.AccommodationType
 import com.ota.accommodation.repository.AccommodationRepository
 import com.ota.common.exception.ForbiddenException
 import com.ota.common.exception.NotFoundException

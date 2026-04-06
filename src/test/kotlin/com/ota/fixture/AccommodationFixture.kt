@@ -1,8 +1,8 @@
 package com.ota.fixture
 
 import com.ota.accommodation.domain.Accommodation
-import com.ota.accommodation.domain.AccommodationStatus
-import com.ota.accommodation.domain.AccommodationType
+import com.ota.common.domain.AccommodationStatus
+import com.ota.common.domain.AccommodationType
 
 fun createAccommodation(
     name: String = "테스트 숙소",

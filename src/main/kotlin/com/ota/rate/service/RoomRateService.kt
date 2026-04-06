@@ -45,9 +45,15 @@ class RoomRateService(
         return roomRateRepository.findByRoomIdAndDateRange(roomId, command.checkIn, command.checkOut)
     }
 
+    @Transactional(readOnly = true)
+    fun calculateTotalPrice(roomId: Long, checkIn: LocalDate, checkOut: LocalDate): BigDecimal {
+        val rates = roomRateRepository.findByRoomIdAndDateRange(roomId, checkIn, checkOut)
+        return rates.sumOf { it.price }
+    }
+
     private fun verifyRoomOwnership(roomId: Long, partnerId: Long) {
-        val room = roomService.findById(roomId)
-        accommodationService.verifyOwnership(room.accommodationId, partnerId)
+        val accommodationId = roomService.getAccommodationId(roomId)
+        accommodationService.verifyOwnership(accommodationId, partnerId)
     }
 }
 

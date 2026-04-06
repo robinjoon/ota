@@ -1,4 +1,4 @@
-package com.ota.accommodation.domain
+package com.ota.common.domain
 
 enum class AccommodationStatus {
     ACTIVE,

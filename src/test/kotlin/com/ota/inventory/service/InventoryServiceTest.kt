@@ -4,7 +4,6 @@ import com.ota.accommodation.service.AccommodationService
 import com.ota.common.exception.ForbiddenException
 import com.ota.common.exception.InvalidArgumentException
 import com.ota.fixture.createInventory
-import com.ota.fixture.createRoom
 import com.ota.inventory.domain.RoomInventory
 import com.ota.inventory.repository.RoomInventoryRepository
 import com.ota.room.service.RoomService
@@ -45,8 +44,7 @@ class InventoryServiceTest {
     @Test
     fun `날짜별 재고를 일괄 설정할 수 있다 - 신규 생성`() {
         // given
-        val room = createRoom(accommodationId = accommodationId)
-        whenever(roomService.findById(roomId)).thenReturn(room)
+        whenever(roomService.getAccommodationId(roomId)).thenReturn(accommodationId)
         whenever(roomInventoryRepository.findByRoomIdAndDateIn(eq(roomId), any()))
             .thenReturn(emptyList())
         whenever(roomInventoryRepository.save(any<RoomInventory>())).thenAnswer { it.arguments[0] }
@@ -70,8 +68,7 @@ class InventoryServiceTest {
     @Test
     fun `기존 재고가 있으면 기예약 수량을 보존하며 갱신한다`() {
         // given
-        val room = createRoom(accommodationId = accommodationId)
-        whenever(roomService.findById(roomId)).thenReturn(room)
+        whenever(roomService.getAccommodationId(roomId)).thenReturn(accommodationId)
 
         val date = LocalDate.of(2026, 4, 10)
         val existing = createInventory(roomId = roomId, date = date, totalCount = 5, availableCount = 3) // 2개 예약됨
@@ -91,8 +88,7 @@ class InventoryServiceTest {
     @Test
     fun `다른 파트너의 객실 재고를 설정하면 예외가 발생한다`() {
         // given
-        val room = createRoom(accommodationId = accommodationId)
-        whenever(roomService.findById(roomId)).thenReturn(room)
+        whenever(roomService.getAccommodationId(roomId)).thenReturn(accommodationId)
         doThrow(ForbiddenException(message = "자신의 숙소만 접근할 수 있습니다."))
             .whenever(accommodationService).verifyOwnership(accommodationId, partnerId)
 
@@ -118,8 +114,7 @@ class InventoryServiceTest {
     @Test
     fun `날짜 범위로 재고를 조회할 수 있다`() {
         // given
-        val room = createRoom(accommodationId = accommodationId)
-        whenever(roomService.findById(roomId)).thenReturn(room)
+        whenever(roomService.getAccommodationId(roomId)).thenReturn(accommodationId)
 
         val checkIn = LocalDate.of(2026, 4, 10)
         val checkOut = LocalDate.of(2026, 4, 13)
@@ -141,8 +136,7 @@ class InventoryServiceTest {
     @Test
     fun `다른 파트너의 객실 재고를 조회하면 예외가 발생한다`() {
         // given
-        val room = createRoom(accommodationId = accommodationId)
-        whenever(roomService.findById(roomId)).thenReturn(room)
+        whenever(roomService.getAccommodationId(roomId)).thenReturn(accommodationId)
         doThrow(ForbiddenException(message = "자신의 숙소만 접근할 수 있습니다."))
             .whenever(accommodationService).verifyOwnership(accommodationId, partnerId)
 

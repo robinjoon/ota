@@ -44,6 +44,11 @@ class RoomService(
         return roomRepository.findByAccommodationId(accommodationId)
     }
 
+    @Transactional(readOnly = true)
+    fun getAccommodationId(roomId: Long): Long {
+        return findById(roomId).accommodationId
+    }
+
     @Transactional
     fun update(roomId: Long, partnerId: Long, command: UpdateRoomCommand): Room {
         val room = findById(roomId)

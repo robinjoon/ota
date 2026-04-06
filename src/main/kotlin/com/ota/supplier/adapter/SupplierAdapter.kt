@@ -1,6 +1,6 @@
 package com.ota.supplier.adapter
 
-import com.ota.accommodation.domain.AccommodationType
+import com.ota.common.domain.AccommodationType
 import com.ota.supplier.dto.SupplierProperty
 import org.springframework.stereotype.Component
 

@@ -6,11 +6,9 @@ import com.ota.booking.repository.BookingRepository
 import com.ota.common.exception.ForbiddenException
 import com.ota.common.exception.NotFoundException
 import com.ota.fixture.createBooking
-import com.ota.fixture.createRoom
-import com.ota.fixture.createRoomRate
 import com.ota.guest.service.GuestService
 import com.ota.inventory.service.InventoryService
-import com.ota.rate.repository.RoomRateRepository
+import com.ota.rate.service.RoomRateService
 import com.ota.room.service.RoomService
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -34,7 +32,7 @@ class BookingServiceTest {
     @Mock lateinit var inventoryService: InventoryService
     @Mock lateinit var guestService: GuestService
     @Mock lateinit var roomService: RoomService
-    @Mock lateinit var roomRateRepository: RoomRateRepository
+    @Mock lateinit var roomRateService: RoomRateService
 
     @InjectMocks
     lateinit var bookingService: BookingService
@@ -50,14 +48,8 @@ class BookingServiceTest {
     @Test
     fun `예약을 생성하면 재고가 차감되고 예약이 저장된다`() {
         // given
-        val room = createRoom(accommodationId = accommodationId)
-        whenever(roomService.findById(roomId)).thenReturn(room)
-
-        val rates = listOf(
-            createRoomRate(roomId = roomId, date = checkIn, price = BigDecimal("100000")),
-            createRoomRate(roomId = roomId, date = checkIn.plusDays(1), price = BigDecimal("120000")),
-        )
-        whenever(roomRateRepository.findByRoomIdAndDateRange(roomId, checkIn, checkOut)).thenReturn(rates)
+        whenever(roomService.getAccommodationId(roomId)).thenReturn(accommodationId)
+        whenever(roomRateService.calculateTotalPrice(roomId, checkIn, checkOut)).thenReturn(BigDecimal("220000"))
         whenever(bookingRepository.save(any<Booking>())).thenAnswer { it.arguments[0] }
 
         val command = CreateBookingCommand(roomId = roomId, checkIn = checkIn, checkOut = checkOut, guestCount = 2)
@@ -91,7 +83,7 @@ class BookingServiceTest {
     fun `존재하지 않는 객실로 예약하면 예외가 발생한다`() {
         // given
         doThrow(NotFoundException("ROOM_NOT_FOUND", "객실을 찾을 수 없습니다."))
-            .whenever(roomService).findById(999L)
+            .whenever(roomService).getAccommodationId(999L)
 
         val command = CreateBookingCommand(roomId = 999L, checkIn = checkIn, checkOut = checkOut, guestCount = 2)
 

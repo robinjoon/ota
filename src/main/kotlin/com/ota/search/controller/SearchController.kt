@@ -1,6 +1,6 @@
 package com.ota.search.controller
 
-import com.ota.accommodation.domain.AccommodationType
+import com.ota.common.domain.AccommodationType
 import com.ota.common.dto.ApiResponse
 import com.ota.search.dto.SearchSource
 import com.ota.search.dto.UnifiedSearchResult

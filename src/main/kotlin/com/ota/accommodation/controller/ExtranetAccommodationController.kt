@@ -1,8 +1,8 @@
 package com.ota.accommodation.controller
 
 import com.ota.accommodation.domain.Accommodation
-import com.ota.accommodation.domain.AccommodationStatus
-import com.ota.accommodation.domain.AccommodationType
+import com.ota.common.domain.AccommodationStatus
+import com.ota.common.domain.AccommodationType
 import com.ota.accommodation.service.AccommodationService
 import com.ota.accommodation.service.CreateAccommodationCommand
 import com.ota.accommodation.service.UpdateAccommodationCommand

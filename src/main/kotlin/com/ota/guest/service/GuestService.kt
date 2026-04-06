@@ -15,7 +15,7 @@ class GuestService(
     @Transactional
     fun create(command: CreateGuestCommand): Guest {
         if (guestRepository.existsByEmail(command.email)) {
-            throw DuplicateException(message = "이미 존재하는 이메일입니다: ${command.email}")
+            throw DuplicateException("DUPLICATE_EMAIL", "이미 존재하는 이메일입니다: ${command.email}")
         }
         return guestRepository.save(
             Guest(name = command.name, email = command.email, phone = command.phone),

@@ -1,5 +1,7 @@
 package com.ota.accommodation.domain
 
+import com.ota.common.domain.AccommodationStatus
+import com.ota.common.domain.AccommodationType
 import com.ota.common.domain.BaseEntity
 import com.ota.common.exception.InvalidStateException
 import jakarta.persistence.Column

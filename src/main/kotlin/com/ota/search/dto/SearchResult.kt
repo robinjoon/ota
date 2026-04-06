@@ -1,6 +1,6 @@
 package com.ota.search.dto
 
-import com.ota.accommodation.domain.AccommodationType
+import com.ota.common.domain.AccommodationType
 import java.math.BigDecimal
 
 data class SearchResult(
