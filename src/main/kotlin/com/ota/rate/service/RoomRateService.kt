@@ -5,6 +5,7 @@ import com.ota.common.exception.InvalidArgumentException
 import com.ota.rate.domain.RoomRate
 import com.ota.rate.repository.RoomRateRepository
 import com.ota.room.service.RoomService
+import org.springframework.cache.annotation.CacheEvict
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
@@ -17,6 +18,7 @@ class RoomRateService(
     private val accommodationService: AccommodationService,
 ) {
 
+    @CacheEvict(cacheNames = ["accommodationRates"], allEntries = true)
     @Transactional
     fun setRates(roomId: Long, partnerId: Long, command: SetRatesCommand): List<RoomRate> {
         if (command.rates.isEmpty()) {

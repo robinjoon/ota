@@ -9,6 +9,7 @@ import com.ota.rate.repository.RoomRateRepository
 import com.ota.room.repository.RoomRepository
 import com.ota.search.dto.SearchResult
 import com.ota.search.repository.SearchQueryRepository
+import org.springframework.cache.annotation.Cacheable
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
@@ -46,6 +47,10 @@ class SearchService(
         )
     }
 
+    @Cacheable(
+        cacheNames = ["accommodationRates"],
+        key = "#accommodationId + ':' + #command.checkIn + ':' + #command.checkOut",
+    )
     @Transactional(readOnly = true)
     fun getAccommodationRates(
         accommodationId: Long,
