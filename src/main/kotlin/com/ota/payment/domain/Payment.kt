@@ -7,6 +7,7 @@ import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
 import jakarta.persistence.Table
+import jakarta.persistence.Version
 import java.math.BigDecimal
 
 @Entity
@@ -24,6 +25,10 @@ class Payment(
     var status: PaymentStatus = PaymentStatus.PENDING,
 
 ) : BaseEntity() {
+
+    @Version
+    var version: Long = 0
+        protected set
 
     fun complete() {
         if (status != PaymentStatus.PENDING) {

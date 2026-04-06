@@ -39,8 +39,13 @@ Spring ApplicationEvent를 활용한 **프로세스 내(in-process) 이벤트**�
 
 [만료 흐름]
 일정 시간 내 결제 미완료
-  → @Scheduled BookingExpiryScheduler: PENDING + 생성 후 N분 경과 감지
-  → 예약 만료 처리 + 재고 복구
+  → @Scheduled BookingExpiryScheduler: PENDING + 생성 후 30분 경과 감지
+  → booking.expire() + paymentService.cancelPayment() + 재고 복구
+  → 이후 PG 콜백이 오면 Payment가 CANCELLED이므로 complete() 실패 → 이벤트 미발행
+
+[동시성 보호]
+만료 스케줄러와 PG 콜백이 같은 Payment를 동시에 처리하는 경쟁 상태를 방지하기 위해
+Payment 엔티티에 @Version 낙관적 락을 적용한다. 나중에 커밋하는 쪽이 OptimisticLockException으로 실패한다.
 
 [취소 흐름]
 고객 예약 취소 (CONFIRMED 상태)

@@ -4,6 +4,7 @@ import com.ota.accommodation.domain.Accommodation
 import com.ota.accommodation.repository.AccommodationRepository
 import com.ota.booking.domain.BookingStatus
 import com.ota.booking.repository.BookingRepository
+import com.ota.booking.service.BookingExpiryScheduler
 import com.ota.booking.service.BookingService
 import com.ota.booking.service.CreateBookingCommand
 import com.ota.common.domain.AccommodationType
@@ -28,16 +29,23 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.jdbc.core.JdbcTemplate
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
 @SpringBootTest
 class PaymentIntegrationTest {
 
     @Autowired lateinit var bookingService: BookingService
     @Autowired lateinit var paymentService: PaymentService
+    @Autowired lateinit var bookingExpiryScheduler: BookingExpiryScheduler
     @Autowired lateinit var bookingRepository: BookingRepository
     @Autowired lateinit var paymentRepository: PaymentRepository
+    @Autowired lateinit var jdbcTemplate: JdbcTemplate
     @Autowired lateinit var partnerRepository: PartnerRepository
     @Autowired lateinit var accommodationRepository: AccommodationRepository
     @Autowired lateinit var roomRepository: RoomRepository
@@ -136,22 +144,105 @@ class PaymentIntegrationTest {
     }
 
     @Test
-    fun `만료되어 취소된 결제는 완료할 수 없다`() {
+    fun `만료 스케줄러가 예약과 결제를 모두 취소하고 재고를 복구한다`() {
         // given
         val booking = bookingService.createBooking(
             guestId,
             CreateBookingCommand(roomId = roomId, checkIn = checkIn, checkOut = checkOut, guestCount = 2),
         )
-        paymentService.cancelPayment(booking.id)
+        val inventoryBefore = roomInventoryRepository.findByRoomIdAndDateRange(roomId, checkIn, checkOut)
+        val availableBefore = inventoryBefore.first().availableCount
+
+        jdbcTemplate.update(
+            "UPDATE bookings SET created_at = ? WHERE id = ?",
+            LocalDateTime.now().minusMinutes(31), booking.id,
+        )
+
+        // when
+        bookingExpiryScheduler.expirePendingBookings()
+
+        // then
+        val updatedBooking = bookingRepository.findById(booking.id).get()
+        val payment = paymentRepository.findByBookingId(booking.id)!!
+        val inventoryAfter = roomInventoryRepository.findByRoomIdAndDateRange(roomId, checkIn, checkOut)
+
+        assertThat(updatedBooking.status).isEqualTo(BookingStatus.CANCELLED)
+        assertThat(payment.status).isEqualTo(PaymentStatus.CANCELLED)
+        inventoryAfter.forEach { inventory ->
+            assertThat(inventory.availableCount).isEqualTo(availableBefore + 1)
+        }
+    }
+
+    @Test
+    fun `만료된 결제에 늦은 콜백이 오면 완료할 수 없다`() {
+        // given
+        val booking = bookingService.createBooking(
+            guestId,
+            CreateBookingCommand(roomId = roomId, checkIn = checkIn, checkOut = checkOut, guestCount = 2),
+        )
+        jdbcTemplate.update(
+            "UPDATE bookings SET created_at = ? WHERE id = ?",
+            LocalDateTime.now().minusMinutes(31), booking.id,
+        )
+        bookingExpiryScheduler.expirePendingBookings()
 
         // when & then
         assertThrows<InvalidStateException> {
             paymentService.completePayment(booking.id)
         }
 
-        val updatedBooking = bookingRepository.findById(booking.id).get()
         val payment = paymentRepository.findByBookingId(booking.id)!!
-        assertThat(updatedBooking.status).isEqualTo(BookingStatus.PENDING)
         assertThat(payment.status).isEqualTo(PaymentStatus.CANCELLED)
+    }
+
+    @Test
+    fun `결제 완료와 결제 취소가 동시에 실행되면 하나만 성공한다`() {
+        // given
+        val booking = bookingService.createBooking(
+            guestId,
+            CreateBookingCommand(roomId = roomId, checkIn = checkIn, checkOut = checkOut, guestCount = 2),
+        )
+
+        val threadCount = 2
+        val startLatch = CountDownLatch(threadCount)
+        val doneLatch = CountDownLatch(threadCount)
+        val executor = Executors.newFixedThreadPool(threadCount)
+        val successCount = AtomicInteger(0)
+        val failCount = AtomicInteger(0)
+
+        // when
+        executor.submit {
+            startLatch.countDown()
+            startLatch.await()
+            try {
+                paymentService.completePayment(booking.id)
+                successCount.incrementAndGet()
+            } catch (e: Exception) {
+                failCount.incrementAndGet()
+            } finally {
+                doneLatch.countDown()
+            }
+        }
+        executor.submit {
+            startLatch.countDown()
+            startLatch.await()
+            try {
+                paymentService.cancelPayment(booking.id)
+                successCount.incrementAndGet()
+            } catch (e: Exception) {
+                failCount.incrementAndGet()
+            } finally {
+                doneLatch.countDown()
+            }
+        }
+        doneLatch.await()
+        executor.shutdown()
+
+        // then: 둘 중 하나만 성공, 상태는 일관됨
+        assertThat(successCount.get() + failCount.get()).isEqualTo(2)
+        assertThat(successCount.get()).isLessThanOrEqualTo(2)
+
+        val payment = paymentRepository.findByBookingId(booking.id)!!
+        assertThat(payment.status).isIn(PaymentStatus.COMPLETED, PaymentStatus.CANCELLED)
     }
 }

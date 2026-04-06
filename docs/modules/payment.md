@@ -17,7 +17,7 @@ payment/
 │   └── PaymentService.kt
 ├── domain/
 │   ├── Payment.kt
-│   └── PaymentStatus.kt           # PENDING | COMPLETED | REFUNDED
+│   └── PaymentStatus.kt           # PENDING | COMPLETED | CANCELLED | REFUNDED
 ├── repository/
 │   └── PaymentRepository.kt
 ├── event/
@@ -36,22 +36,23 @@ class Payment(
     val amount: BigDecimal,
     var status: PaymentStatus = PaymentStatus.PENDING,
 ) {
-    fun complete() {
-        require(status == PaymentStatus.PENDING) { "PENDING 상태에서만 완료할 수 있습니다." }
-        status = PaymentStatus.COMPLETED
-    }
+    @Version
+    var version: Long = 0
 
-    fun refund() {
-        require(status == PaymentStatus.COMPLETED) { "COMPLETED 상태에서만 환불할 수 있습니다." }
-        status = PaymentStatus.REFUNDED
-    }
+    fun complete() { /* PENDING → COMPLETED */ }
+    fun cancel()   { /* PENDING → CANCELLED */ }
+    fun refund()   { /* COMPLETED → REFUNDED */ }
 }
 ```
+
+`@Version` 낙관적 락으로 결제 완료와 결제 취소(만료)의 동시 실행을 방지한다.
 
 ## 결제 상태 흐름
 
 ```
 PENDING ──complete()──→ COMPLETED ──refund()──→ REFUNDED
+   │
+   └──cancel()──→ CANCELLED (예약 만료 시)
 ```
 
 ## 결제 완료 API (Mock)
@@ -69,6 +70,11 @@ fun completePayment(bookingId: Long) {
 }
 ```
 
+## 결제 취소 (만료)
+
+예약 만료 시 `BookingExpiryScheduler`가 `paymentService.cancelPayment(bookingId)`를 호출한다.
+CANCELLED 상태의 결제는 `complete()` 호출 시 예외가 발생하므로, 만료 후 늦게 들어온 PG 콜백을 차단한다.
+
 ## 환불 처리 (이벤트 구독)
 
 `BookingCancelledEvent`를 구독하여 자동으로 환불 처리한다.
@@ -79,6 +85,7 @@ class PaymentEventListener(
     private val paymentService: PaymentService,
 ) {
     @TransactionalEventListener(phase = AFTER_COMMIT)
+    @Transactional(propagation = REQUIRES_NEW)
     fun onBookingCancelled(event: BookingCancelledEvent) {
         paymentService.refund(event.bookingId)
     }
@@ -90,7 +97,8 @@ class PaymentEventListener(
 | 방향 | 연결 | 방식 |
 |------|------|------|
 | Booking → Payment | 예약 생성 시 결제 요청 생성 | 동기 호출 (`paymentService.createPayment()`) |
+| Booking → Payment | 예약 만료 시 결제 취소 | 동기 호출 (`paymentService.cancelPayment()`) |
 | Payment → Booking | 결제 완료 시 예약 확정 | 이벤트 (`PaymentCompletedEvent`) |
 | Booking → Payment | 예약 취소 시 환불 | 이벤트 (`BookingCancelledEvent`) |
 
-동기 호출은 트랜잭션 내 필수 작업(결제 요청 생성)에만 사용하고, 모듈 간 후속 처리(확정, 환불)는 이벤트로 느슨하게 연결한다.
+동기 호출은 트랜잭션 내 필수 작업(결제 생성, 결제 취소)에만 사용하고, 모듈 간 후속 처리(확정, 환불)는 이벤트로 느슨하게 연결한다.
