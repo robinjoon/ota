@@ -8,6 +8,7 @@ import com.ota.room.service.RoomService
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 @Service
 class InventoryService(
@@ -42,6 +43,22 @@ class InventoryService(
         }
         verifyRoomOwnership(roomId, partnerId)
         return roomInventoryRepository.findByRoomIdAndDateRange(roomId, command.checkIn, command.checkOut)
+    }
+
+    @Transactional
+    fun decreaseStock(roomId: Long, checkIn: LocalDate, checkOut: LocalDate) {
+        val inventories = roomInventoryRepository.findByRoomIdAndDateRangeForUpdate(roomId, checkIn, checkOut)
+        val expectedDays = ChronoUnit.DAYS.between(checkIn, checkOut).toInt()
+        if (inventories.size != expectedDays) {
+            throw InvalidArgumentException(message = "재고가 설정되지 않은 날짜가 있습니다.")
+        }
+        inventories.forEach { it.decrease() }
+    }
+
+    @Transactional
+    fun restoreStock(roomId: Long, checkIn: LocalDate, checkOut: LocalDate) {
+        val inventories = roomInventoryRepository.findByRoomIdAndDateRange(roomId, checkIn, checkOut)
+        inventories.forEach { it.increase() }
     }
 
     private fun verifyRoomOwnership(roomId: Long, partnerId: Long) {
