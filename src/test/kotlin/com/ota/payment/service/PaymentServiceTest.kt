@@ -1,5 +1,6 @@
 package com.ota.payment.service
 
+import com.ota.common.exception.InvalidStateException
 import com.ota.common.exception.NotFoundException
 import com.ota.fixture.createPayment
 import com.ota.payment.domain.Payment
@@ -69,6 +70,44 @@ class PaymentServiceTest {
         // when & then
         assertThrows<NotFoundException> {
             paymentService.completePayment(999L)
+        }
+    }
+
+    @Test
+    fun `취소된 결제를 완료하면 예외가 발생한다`() {
+        // given
+        val payment = createPayment(bookingId = 1L, status = PaymentStatus.CANCELLED)
+        whenever(paymentRepository.findByBookingId(1L)).thenReturn(payment)
+
+        // when & then
+        assertThrows<InvalidStateException> {
+            paymentService.completePayment(1L)
+        }
+    }
+
+    // --- 결제 취소 ---
+
+    @Test
+    fun `결제를 취소하면 상태가 CANCELLED로 변경된다`() {
+        // given
+        val payment = createPayment(bookingId = 1L)
+        whenever(paymentRepository.findByBookingId(1L)).thenReturn(payment)
+
+        // when
+        paymentService.cancelPayment(1L)
+
+        // then
+        assertThat(payment.status).isEqualTo(PaymentStatus.CANCELLED)
+    }
+
+    @Test
+    fun `존재하지 않는 예약의 결제를 취소하면 예외가 발생한다`() {
+        // given
+        whenever(paymentRepository.findByBookingId(999L)).thenReturn(null)
+
+        // when & then
+        assertThrows<NotFoundException> {
+            paymentService.cancelPayment(999L)
         }
     }
 
