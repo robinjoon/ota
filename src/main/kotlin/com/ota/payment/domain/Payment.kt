@@ -32,6 +32,13 @@ class Payment(
         status = PaymentStatus.COMPLETED
     }
 
+    fun cancel() {
+        if (status != PaymentStatus.PENDING) {
+            throw InvalidStateException(message = "PENDING 상태에서만 취소할 수 있습니다. 현재: $status")
+        }
+        status = PaymentStatus.CANCELLED
+    }
+
     fun refund() {
         if (status != PaymentStatus.COMPLETED) {
             throw InvalidStateException(message = "COMPLETED 상태에서만 환불할 수 있습니다. 현재: $status")

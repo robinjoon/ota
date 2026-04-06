@@ -30,6 +30,13 @@ class PaymentService(
     }
 
     @Transactional
+    fun cancelPayment(bookingId: Long) {
+        val payment = paymentRepository.findByBookingId(bookingId)
+            ?: throw NotFoundException("PAYMENT_NOT_FOUND", "결제 정보를 찾을 수 없습니다.")
+        payment.cancel()
+    }
+
+    @Transactional
     fun refund(bookingId: Long) {
         val payment = paymentRepository.findByBookingId(bookingId)
             ?: throw NotFoundException("PAYMENT_NOT_FOUND", "결제 정보를 찾을 수 없습니다.")
