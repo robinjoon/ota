@@ -238,9 +238,9 @@ class PaymentIntegrationTest {
         doneLatch.await()
         executor.shutdown()
 
-        // then: 둘 중 하나만 성공, 상태는 일관됨
-        assertThat(successCount.get() + failCount.get()).isEqualTo(2)
-        assertThat(successCount.get()).isLessThanOrEqualTo(2)
+        // then: 정확히 하나만 성공
+        assertThat(successCount.get()).isEqualTo(1)
+        assertThat(failCount.get()).isEqualTo(1)
 
         val payment = paymentRepository.findByBookingId(booking.id)!!
         assertThat(payment.status).isIn(PaymentStatus.COMPLETED, PaymentStatus.CANCELLED)
