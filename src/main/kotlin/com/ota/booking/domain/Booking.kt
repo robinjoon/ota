@@ -42,7 +42,7 @@ class Booking(
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    var status: BookingStatus = BookingStatus.CONFIRMED,
+    var status: BookingStatus = BookingStatus.PENDING,
 
     @Column(nullable = false, unique = true)
     val bookingNumber: String,
@@ -55,12 +55,26 @@ class Booking(
         if (totalPrice < BigDecimal.ZERO) throw InvalidArgumentException(message = "총 금액은 0 이상이어야 합니다.")
     }
 
+    fun confirm() {
+        if (status != BookingStatus.PENDING) {
+            throw InvalidStateException(message = "PENDING 상태에서만 확정할 수 있습니다. 현재: $status")
+        }
+        status = BookingStatus.CONFIRMED
+    }
+
     fun cancel() {
         if (status != BookingStatus.CONFIRMED) {
             throw InvalidStateException(message = "CONFIRMED 상태에서만 취소할 수 있습니다. 현재: $status")
         }
         if (!checkIn.isAfter(LocalDate.now())) {
             throw InvalidStateException(message = "체크인 날짜 이전에만 취소할 수 있습니다.")
+        }
+        status = BookingStatus.CANCELLED
+    }
+
+    fun expire() {
+        if (status != BookingStatus.PENDING) {
+            throw InvalidStateException(message = "PENDING 상태에서만 만료할 수 있습니다. 현재: $status")
         }
         status = BookingStatus.CANCELLED
     }

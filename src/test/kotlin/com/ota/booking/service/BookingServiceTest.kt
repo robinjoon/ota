@@ -8,6 +8,7 @@ import com.ota.common.exception.NotFoundException
 import com.ota.fixture.createBooking
 import com.ota.guest.service.GuestService
 import com.ota.inventory.service.InventoryService
+import com.ota.payment.service.PaymentService
 import com.ota.rate.service.RoomRateService
 import com.ota.room.service.RoomService
 import org.assertj.core.api.Assertions.assertThat
@@ -18,9 +19,11 @@ import org.mockito.InjectMocks
 import org.mockito.Mock
 import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.springframework.context.ApplicationEventPublisher
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.Optional
@@ -33,6 +36,8 @@ class BookingServiceTest {
     @Mock lateinit var guestService: GuestService
     @Mock lateinit var roomService: RoomService
     @Mock lateinit var roomRateService: RoomRateService
+    @Mock lateinit var paymentService: PaymentService
+    @Mock lateinit var eventPublisher: ApplicationEventPublisher
 
     @InjectMocks
     lateinit var bookingService: BookingService
@@ -46,7 +51,7 @@ class BookingServiceTest {
     // --- 예약 생성 ---
 
     @Test
-    fun `예약을 생성하면 재고가 차감되고 예약이 저장된다`() {
+    fun `예약을 생성하면 PENDING 상태로 저장되고 결제가 생성된다`() {
         // given
         whenever(roomService.getAccommodationId(roomId)).thenReturn(accommodationId)
         whenever(roomRateService.calculateTotalPrice(roomId, checkIn, checkOut)).thenReturn(BigDecimal("220000"))
@@ -61,8 +66,9 @@ class BookingServiceTest {
         verify(guestService).verifyExists(guestId)
         verify(inventoryService).decreaseStock(roomId, checkIn, checkOut)
         verify(bookingRepository).save(any())
+        verify(paymentService).createPayment(booking.id, BigDecimal("220000"))
         assertThat(booking.totalPrice).isEqualByComparingTo(BigDecimal("220000"))
-        assertThat(booking.status).isEqualTo(BookingStatus.CONFIRMED)
+        assertThat(booking.status).isEqualTo(BookingStatus.PENDING)
     }
 
     @Test
@@ -93,10 +99,31 @@ class BookingServiceTest {
         }
     }
 
+    // --- 예약 확정 ---
+
+    @Test
+    fun `PENDING 예약을 확정하면 CONFIRMED로 변경되고 이벤트가 발행된다`() {
+        // given
+        val booking = createBooking(
+            status = BookingStatus.PENDING,
+            roomId = roomId,
+            checkIn = checkIn,
+            checkOut = checkOut,
+        )
+        whenever(bookingRepository.findById(1L)).thenReturn(Optional.of(booking))
+
+        // when
+        bookingService.confirmBooking(1L)
+
+        // then
+        assertThat(booking.status).isEqualTo(BookingStatus.CONFIRMED)
+        verify(eventPublisher).publishEvent(argThat<Any> { this is com.ota.booking.event.BookingConfirmedEvent })
+    }
+
     // --- 예약 취소 ---
 
     @Test
-    fun `예약을 취소하면 상태가 변경되고 재고가 복구된다`() {
+    fun `예약을 취소하면 상태가 변경되고 재고가 복구되고 이벤트가 발행된다`() {
         // given
         val booking = createBooking(guestId = guestId, roomId = roomId, checkIn = checkIn, checkOut = checkOut)
         whenever(bookingRepository.findById(1L)).thenReturn(Optional.of(booking))
@@ -107,6 +134,7 @@ class BookingServiceTest {
         // then
         assertThat(booking.status).isEqualTo(BookingStatus.CANCELLED)
         verify(inventoryService).restoreStock(roomId, checkIn, checkOut)
+        verify(eventPublisher).publishEvent(argThat<Any> { this is com.ota.booking.event.BookingCancelledEvent })
     }
 
     @Test

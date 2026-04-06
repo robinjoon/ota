@@ -135,4 +135,68 @@ class BookingTest {
             )
         }
     }
+
+    // --- confirm ---
+
+    @Test
+    fun `PENDING 상태에서 확정할 수 있다`() {
+        // given
+        val booking = createBooking(status = BookingStatus.PENDING)
+
+        // when
+        booking.confirm()
+
+        // then
+        assertThat(booking.status).isEqualTo(BookingStatus.CONFIRMED)
+    }
+
+    @Test
+    fun `CONFIRMED 상태에서 확정하면 예외가 발생한다`() {
+        // given
+        val booking = createBooking(status = BookingStatus.CONFIRMED)
+
+        // when & then
+        assertThrows<InvalidStateException> { booking.confirm() }
+    }
+
+    @Test
+    fun `CANCELLED 상태에서 확정하면 예외가 발생한다`() {
+        // given
+        val booking = createBooking(status = BookingStatus.CANCELLED)
+
+        // when & then
+        assertThrows<InvalidStateException> { booking.confirm() }
+    }
+
+    // --- expire ---
+
+    @Test
+    fun `PENDING 상태에서 만료할 수 있다`() {
+        // given
+        val booking = createBooking(status = BookingStatus.PENDING)
+
+        // when
+        booking.expire()
+
+        // then
+        assertThat(booking.status).isEqualTo(BookingStatus.CANCELLED)
+    }
+
+    @Test
+    fun `CONFIRMED 상태에서 만료하면 예외가 발생한다`() {
+        // given
+        val booking = createBooking(status = BookingStatus.CONFIRMED)
+
+        // when & then
+        assertThrows<InvalidStateException> { booking.expire() }
+    }
+
+    @Test
+    fun `CANCELLED 상태에서 만료하면 예외가 발생한다`() {
+        // given
+        val booking = createBooking(status = BookingStatus.CANCELLED)
+
+        // when & then
+        assertThrows<InvalidStateException> { booking.expire() }
+    }
 }

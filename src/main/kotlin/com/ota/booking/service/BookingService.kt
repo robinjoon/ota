@@ -1,13 +1,17 @@
 package com.ota.booking.service
 
 import com.ota.booking.domain.Booking
+import com.ota.booking.event.BookingCancelledEvent
+import com.ota.booking.event.BookingConfirmedEvent
 import com.ota.booking.repository.BookingRepository
 import com.ota.common.exception.ForbiddenException
 import com.ota.common.exception.NotFoundException
 import com.ota.guest.service.GuestService
 import com.ota.inventory.service.InventoryService
+import com.ota.payment.service.PaymentService
 import com.ota.rate.service.RoomRateService
 import com.ota.room.service.RoomService
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
@@ -22,6 +26,8 @@ class BookingService(
     private val guestService: GuestService,
     private val roomService: RoomService,
     private val roomRateService: RoomRateService,
+    private val paymentService: PaymentService,
+    private val eventPublisher: ApplicationEventPublisher,
 ) {
 
     @Transactional
@@ -43,7 +49,20 @@ class BookingService(
             totalPrice = totalPrice,
             bookingNumber = UUID.randomUUID().toString().substring(0, 8).uppercase(),
         )
-        return bookingRepository.save(booking)
+        bookingRepository.save(booking)
+
+        paymentService.createPayment(booking.id, booking.totalPrice)
+
+        return booking
+    }
+
+    @Transactional
+    fun confirmBooking(bookingId: Long) {
+        val booking = findById(bookingId)
+        booking.confirm()
+        eventPublisher.publishEvent(
+            BookingConfirmedEvent(booking.id, booking.roomId, booking.checkIn, booking.checkOut),
+        )
     }
 
     @Transactional
@@ -54,6 +73,9 @@ class BookingService(
         }
         booking.cancel()
         inventoryService.restoreStock(booking.roomId, booking.checkIn, booking.checkOut)
+        eventPublisher.publishEvent(
+            BookingCancelledEvent(booking.id, booking.roomId, booking.checkIn, booking.checkOut),
+        )
     }
 
     @Transactional(readOnly = true)
