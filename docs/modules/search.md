@@ -149,3 +149,51 @@ enum class SearchSource {
     SUPPLIER,
 }
 ```
+
+## 현재 구조의 한계와 확장 방향
+
+### 현재 구조
+
+search 모듈이 accommodation, room, rate, inventory 4개 모듈의 Repository를 직접 JOIN 조회한다. 모듈러 모놀리스 내에서 단일 DB를 공유하기 때문에 가능한 구조이며, 현재 규모에서는 합리적이다.
+
+### 한계
+
+1. **모듈 경계 침투**: search가 4개 모듈의 DB 스키마에 직접 의존한다. 테이블 구조가 변경되면 검색 쿼리도 함께 수정해야 한다.
+2. **읽기/쓰기 경합**: 검색 트래픽(읽기)과 예약 트래픽(재고 차감 쓰기)이 같은 DB를 공유한다. 검색 부하가 커지면 예약 트랜잭션의 락 획득이 지연될 수 있다.
+3. **검색 기능 제한**: RDBMS의 LIKE/범위 검색만 가능하다. 자연어 검색, 유사 검색, 다국어 처리 등 고급 검색 기능을 제공하기 어렵다.
+
+### 확장 방향: CQRS + 검색 전용 저장소
+
+```mermaid
+graph LR
+    subgraph 쓰기 경로
+        EXT[Extranet] --> DB[(운영 DB)]
+        BK[Booking] --> DB
+    end
+
+    DB -->|CDC / Debezium| SEARCH_DB[(검색 전용 저장소<br/>Elasticsearch / 읽기 DB)]
+
+    subgraph 읽기 경로
+        SEARCH[Search] --> SEARCH_DB
+        SEARCH --> SUP[Supplier]
+    end
+
+    style SEARCH_DB fill:#e3f2fd,stroke:#1565c0
+    style DB fill:#fff3e0,stroke:#e65100
+```
+
+**방법 1: CDC(Change Data Capture) + 읽기 전용 DB**
+
+- Debezium 등으로 운영 DB 변경 사항을 캡처하여 검색 전용 DB(읽기 레플리카 또는 비정규화 뷰)에 동기화
+- search 모듈은 검색 전용 DB만 조회하여 운영 DB와 완전히 분리
+- 장점: 기존 RDBMS 기술 스택 유지, 읽기/쓰기 물리적 분리
+- 단점: 동기화 지연(eventual consistency), CDC 인프라 운영 부담
+
+**방법 2: Elasticsearch 등 검색 엔진 도입**
+
+- 숙소/객실/요금 데이터를 검색 엔진에 색인(indexing)
+- search 모듈이 Elasticsearch를 조회하고, 운영 DB는 조회하지 않음
+- 장점: 자연어 검색, 유사 검색, 자동 완성, 다국어 처리 등 고급 기능 지원. 대규모 트래픽에 강함
+- 단점: 검색 엔진 인프라 운영, 색인 동기화 파이프라인 필요
+
+두 방법 모두 현재 search 모듈이 **자체 Entity 없이 읽기 전용으로 설계**된 점이 전환을 용이하게 한다. SearchService의 인터페이스(입력: SearchCommand, 출력: UnifiedSearchResult)는 유지하면서 내부 구현(Repository 직접 조회 → Elasticsearch 클라이언트)만 교체하면 된다.

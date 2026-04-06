@@ -230,7 +230,7 @@ AI와의 협업에서 일관성을 유지하기 위한 규칙 파일:
 - 패키지 구조: 도메인별 분리 (accommodation, booking, ...)
 - 레이어: controller → service → domain (역방향 의존 금지)
 - 네이밍: Entity는 단수, 테이블은 복수형
-- 금지어: 특정 회사명, 과제 관련 표현 사용 금지
+- 금지어: 특정 회사명 사용 금지
 - 커밋: Conventional Commits (feat:, fix:, docs:, test:)
 - API 응답: 표준 ApiResponse 래퍼 사용
 - 에러: GlobalExceptionHandler 통해서만 처리

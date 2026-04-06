@@ -34,7 +34,7 @@
 
 ### AccommodationStatus를 ACTIVE/INACTIVE 2단계로 단순화한 이유
 
-원래 PENDING → APPROVED → INACTIVE 3단계 상태였는데, 과제 필수 요구사항을 다시 확인하니 "숙소 파트너가 Extranet을 통해 숙소 정보를 등록하고 관리할 수 있어야 한다"였다.
+원래 PENDING → APPROVED → INACTIVE 3단계 상태였는데, 필수 요구사항을 다시 확인하니 "숙소 파트너가 Extranet을 통해 숙소 정보를 등록하고 관리할 수 있어야 한다"였다.
 
 그동안의 실무 경험으로 볼 때, Admin 이 제휴사의 행위를 검증하고 승인하는 행위는 업무 및 코드 복잡도 대비 얻는 실익이 낮은 편이었다. 이에 여기서도 Admin 승인 플로우를 제거하고, 숙소 등록 시 바로 ACTIVE 상태가 되도록 단순화했다. 숙소 비활성화는 INACTIVE로 관리한다.
 
@@ -44,9 +44,9 @@
 
 1. **Extranet 동시 수정은 비현실적**: 파트너별 데이터가 격리되어 있고, 같은 숙소를 두 명이 동시에 수정하는 시나리오는 극히 드물다
 2. **Extranet은 N+1 방지와 인덱스만 신경 쓰면 충분**: 이미 bulk read(associateBy), 복합 인덱스, readOnly 트랜잭션이 적용되어 있다
-3. **진짜 핵심은 Rate 대량 읽기 + Inventory 쓰기 동시성**: 과제 필수 요구사항이 정확히 이것을 명시하고 있다
+3. **진짜 핵심은 Rate 대량 읽기 + Inventory 쓰기 동시성**: 필수 요구사항이 정확히 이것을 명시하고 있다
 
-domain-research.md에서도 Rate는 read-heavy/캐싱 대상, Inventory는 write-contention/비관적 락으로 분리한 이유가 이것이다. Extranet 동시성 제어는 "5분짜리 보험"이지만, 7일 과제에서 우선순위를 역전시킬 이유가 없다.
+domain-research.md에서도 Rate는 read-heavy/캐싱 대상, Inventory는 write-contention/비관적 락으로 분리한 이유가 이것이다. Extranet 동시성 제어는 "5분짜리 보험"이지만, 7일 프로젝트에서 우선순위를 역전시킬 이유가 없다.
 
 ### 예외 설계를 전면 재정비한 이유
 
@@ -63,7 +63,7 @@ domain-research.md에서도 Rate는 read-heavy/캐싱 대상, Inventory는 write
 - DTO 네이밍 불일치를 발견하고 아키텍처 문서를 확인시킨 뒤, Request/Command/Response 분리를 결정했다. 처음 Claude가 Service가 Controller DTO를 직접 import하는 코드를 작성해서, 역방향 의존 문제를 지적하고 Command 패턴으로 수정시켰다
 - 예외 설계에서 "예외 클래스에 HttpStatus를 넣지 말고 핸들러에서 매핑하라"는 방향을 직접 지시했다. 이후 Entity에서 `require()` 대신 `BusinessException` 하위 클래스를 사용하도록 추가 지시. Claude가 처음에 `require()` 유지를 제안했으나, HttpStatus 제거 이후 근거가 사라졌음을 지적하여 전면 교체
 - Claude Code Remote Control로 이동 중에도 Codex 리뷰 요청 등 간단한 작업을 지시했다
-- AccommodationStatus 단순화: 과제 요구사항을 다시 확인하고 Claude에게 PENDING/APPROVED 승인 플로우가 필수인지 질문. 필수 요구사항에 Admin 승인이 없음을 확인한 뒤, ACTIVE/INACTIVE 2단계로 단순화하도록 지시했다
+- AccommodationStatus 단순화: 요구사항을 다시 확인하고 Claude에게 PENDING/APPROVED 승인 플로우가 필수인지 질문. 필수 요구사항에 Admin 승인이 없음을 확인한 뒤, ACTIVE/INACTIVE 2단계로 단순화하도록 지시했다
 - Room + Rate 모듈을 TDD로 구현시킨 뒤, Codex와 Claude 자체 리뷰를 각 모듈별로 병렬 수행시켰다 (총 4개 에이전트). 1차 리뷰에서 소유권 검증 중복, GET /rates 소유권 누락, 빈 map 500 에러, N+1 쿼리 등 주요 이슈를 잡고 반영했다
 - 2차 리뷰(Codex 2건 + 자체 2건, 총 4건 병렬)에서 추가 이슈를 발견했다. 날짜 범위 검증 누락, 중복 인덱스, protected set 제안 등. protected set은 Day 2에서 이미 시도·실패한 경로임을 지적해서 기각시켰다
 - Rate 모듈의 Extranet GET이 소유권 검증 없이 아무 객실 요금을 조회할 수 있는 문제에 대해, "고객도 검색으로 요금을 볼 수 있으니 의미 있는가"를 Claude에게 물었다. Extranet은 관리 도구이므로 소유권 검증을 넣되, 고객용 조회는 Day 4에서 별도 API로 분리하는 방향으로 결정했다
