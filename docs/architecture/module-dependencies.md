@@ -15,6 +15,7 @@ graph LR
         GUEST[guest]
         BOOKING[booking]
         SEARCH[search]
+        PAYMENT[payment]
     end
 
     SUPPLIER[supplier] --> SEARCH
@@ -22,17 +23,23 @@ graph LR
     BOOKING --> GUEST
     BOOKING --> ROOM
     BOOKING --> INVENTORY
+    BOOKING -.-> RATE
+    BOOKING --> PAYMENT
+    PAYMENT -.->|PaymentCompletedEvent| BOOKING
+    BOOKING -.->|BookingCancelledEvent| PAYMENT
     SEARCH -.-> ACCOMMODATION
     SEARCH -.-> ROOM
     SEARCH -.-> RATE
+    SEARCH -.-> INVENTORY
 
     style BOOKING fill:#ffe0b2,stroke:#e65100
     style SEARCH fill:#e3f2fd,stroke:#1565c0
     style SUPPLIER fill:#e8f5e9,stroke:#2e7d32
     style INVENTORY fill:#fce4ec,stroke:#c62828
+    style PAYMENT fill:#f3e5f5,stroke:#7b1fa2
 ```
 
-> 실선(→) = Service 호출 &nbsp;|&nbsp; 점선(-.->)  = Repository 읽기 전용 조회
+> 실선(→) = Service 호출 &nbsp;|&nbsp; 점선(-.->)  = Repository 읽기 전용 조회 또는 이벤트
 
 ## 의존 방향 규칙
 
@@ -54,27 +61,34 @@ graph LR
 
 소유권 검증 체인: `Rate/Inventory → Room.findById() → Accommodation.verifyOwnership(partnerId)`
 
-### Booking 오케스트레이션
+### Booking + Payment 오케스트레이션
 
 ```mermaid
 sequenceDiagram
     participant C as Client
     participant BC as BookingController
     participant BS as BookingService
-    participant GS as GuestService
-    participant RS as RoomService
-    participant RR as RoomRateRepository
     participant IS as InventoryService
+    participant PS as PaymentService
+    participant BEL as BookingEventListener
 
     C->>BC: POST /api/bookings
     BC->>BS: createBooking(guestId, command)
-    BS->>GS: verifyExists(guestId)
-    BS->>RS: findById(roomId)
-    BS->>RR: findByRoomIdAndDateRange(roomId, checkIn, checkOut)
     BS->>IS: decreaseStock(roomId, checkIn, checkOut)
-    Note over IS: SELECT ... FOR UPDATE<br/>비관적 락으로 재고 차감
-    BS-->>BC: Booking
+    Note over IS: SELECT ... FOR UPDATE<br/>비관적 락으로 재고 선점
+    BS->>PS: createPayment(bookingId, amount)
+    BS-->>BC: Booking (PENDING)
     BC-->>C: 201 Created
+
+    Note over C: 결제 진행
+
+    C->>PS: POST /api/payments/{bookingId}/complete
+    PS->>PS: payment.complete()
+    PS-->>PS: PaymentCompletedEvent 발행
+
+    Note over PS,BEL: @TransactionalEventListener(AFTER_COMMIT)
+    BEL->>BS: confirmBooking(bookingId)
+    BS->>BS: booking.confirm() → CONFIRMED
 ```
 
 ### Search 읽기 전용 조합

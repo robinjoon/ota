@@ -78,7 +78,19 @@ com.ota
 │   ├── domain/
 │   │   ├── Booking.kt
 │   │   └── BookingStatus.kt
-│   └── repository/
+│   ├── repository/
+│   ├── event/                       # BookingConfirmedEvent, BookingCancelledEvent
+│   └── listener/                    # PaymentCompletedEvent 구독
+│
+├── payment/                         # 결제 도메인
+│   ├── controller/                  # 결제 완료 콜백 API (Mock PG)
+│   ├── service/
+│   ├── domain/
+│   │   ├── Payment.kt
+│   │   └── PaymentStatus.kt
+│   ├── repository/
+│   ├── event/                       # PaymentCompletedEvent
+│   └── listener/                    # BookingCancelledEvent 구독 → 환불
 │
 ├── partner/                         # 파트너 도메인
 │   ├── controller/
@@ -92,15 +104,11 @@ com.ota
 │   ├── domain/
 │   └── repository/
 │
-├── supplier/                        # 외부 공급사 연동 → [별도 문서: supplier.md]
-│   ├── client/
-│   ├── adapter/
-│   ├── dto/
-│   └── config/
-│
-└── admin/                           # 관리자 → [별도 문서: admin.md]
-    ├── controller/
-    └── service/
+└── supplier/                        # 외부 공급사 연동 → [별도 문서: supplier.md]
+    ├── client/
+    ├── adapter/
+    ├── dto/
+    └── config/
 ```
 
 ### search 모듈 분리 근거
@@ -178,5 +186,5 @@ com.ota
   → BookingService가 InventoryService.decreaseStock()을 호출
 
 방법 3: 도메인 이벤트
-  → BookingService가 BookingCreatedEvent 발행 → InventoryService가 구독
+  → PaymentService가 PaymentCompletedEvent 발행 → BookingService가 구독하여 예약 확정
 ```

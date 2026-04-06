@@ -1,54 +1,107 @@
 # 이벤트 기반 아키텍처
 
-## 1. 현재 수준
+## 1. 설계 원칙
 
 Spring ApplicationEvent를 활용한 **프로세스 내(in-process) 이벤트**를 사용한다.
-메시지 브로커(Kafka 등)는 도입하지 않으나, 동일한 이벤트 모델을 유지하여 향후 전환이 용이하도록 설계한다.
+이벤트는 **실제 비즈니스 후속 작업이 있는 경우에만** 도입한다. 구독자가 로깅뿐인 이벤트는 도입하지 않는다.
+
+### 이벤트 도입 기준
+
+| 기준 | 예시 |
+|------|------|
+| **도입** | 구독자가 상태 변경, 환불 등 실제 비즈니스 로직을 수행 |
+| **미도입** | 구독자가 로깅만 수행 (RequestLoggingFilter로 충분) |
+| **미도입** | `@CacheEvict`로 이미 처리되는 캐시 무효화 |
 
 ---
 
 ## 2. 도메인 이벤트 목록
 
-| 이벤트 | 발행 시점 | 발행 모듈 | 구독자 |
-|--------|----------|----------|--------|
-| `BookingCreatedEvent` | 예약 확정 | booking | 로깅, 통계 |
-| `BookingCancelledEvent` | 예약 취소 | booking | 재고 복구, 로깅 |
-| `AccommodationApprovedEvent` | 숙소 승인 | accommodation | 검색 캐시 갱신 |
-| `InventoryUpdatedEvent` | 재고 변경 | inventory | 검색 캐시 무효화 |
-| `RateUpdatedEvent` | 요금 변경 | rate | 검색 캐시 무효화 |
+| 이벤트 | 발행 시점 | 발행 모듈 | 구독자 | 구독자가 하는 일 |
+|--------|----------|----------|--------|----------------|
+| `PaymentCompletedEvent` | 결제 완료 콜백 수신 | payment | BookingEventListener | 예약 확정 (PENDING → CONFIRMED) |
+| `BookingConfirmedEvent` | 예약 확정 | booking | (향후 알림 서비스) | 예약 확정 알림 |
+| `BookingCancelledEvent` | 예약 취소 | booking | PaymentEventListener | 환불 처리 |
 
 ---
 
-## 3. 구현 패턴
+## 3. 예약-결제 이벤트 흐름
+
+```
+[정상 흐름]
+고객 예약 요청
+  → BookingService: 재고 선점 + Booking(PENDING) + Payment(PENDING) 생성
+  → 고객에게 결제 정보 응답
+
+결제 완료 (외부 PG 콜백)
+  → PaymentService: Payment 상태 갱신 → PaymentCompletedEvent 발행
+  → BookingEventListener: booking.confirm() → BookingConfirmedEvent 발행
+
+[만료 흐름]
+일정 시간 내 결제 미완료
+  → @Scheduled BookingExpiryScheduler: PENDING + 생성 후 N분 경과 감지
+  → 예약 만료 처리 + 재고 복구
+
+[취소 흐름]
+고객 예약 취소 (CONFIRMED 상태)
+  → BookingService: booking.cancel() + 재고 복구 → BookingCancelledEvent 발행
+  → PaymentEventListener: 환불 처리
+```
+
+---
+
+## 4. 구현 패턴
 
 ```kotlin
 // 이벤트 정의
-data class BookingCreatedEvent(
+data class PaymentCompletedEvent(
+    val paymentId: Long,
+    val bookingId: Long,
+)
+
+data class BookingConfirmedEvent(
     val bookingId: Long,
     val roomId: Long,
     val checkIn: LocalDate,
-    val checkOut: LocalDate
+    val checkOut: LocalDate,
 )
 
-// 발행 (Service에서)
-@Service
-class BookingService(
-    private val eventPublisher: ApplicationEventPublisher
+data class BookingCancelledEvent(
+    val bookingId: Long,
+    val roomId: Long,
+    val checkIn: LocalDate,
+    val checkOut: LocalDate,
+)
+```
+
+```kotlin
+// 발행 (PaymentService)
+@Transactional
+fun completePayment(bookingId: Long) {
+    val payment = findByBookingId(bookingId)
+    payment.complete()
+    eventPublisher.publishEvent(PaymentCompletedEvent(payment.id, payment.bookingId))
+}
+
+// 구독 (BookingEventListener) — 결제 완료 → 예약 확정
+@Component
+class BookingEventListener(
+    private val bookingService: BookingService,
 ) {
-    @Transactional
-    fun createBooking(request: CreateBookingRequest): Booking {
-        // ... 예약 생성 로직 ...
-        eventPublisher.publishEvent(BookingCreatedEvent(...))
-        return booking
+    @TransactionalEventListener(phase = AFTER_COMMIT)
+    fun onPaymentCompleted(event: PaymentCompletedEvent) {
+        bookingService.confirmBooking(event.bookingId)
     }
 }
 
-// 구독 (다른 모듈에서)
+// 구독 (PaymentEventListener) — 예약 취소 → 환불
 @Component
-class BookingEventListener {
+class PaymentEventListener(
+    private val paymentService: PaymentService,
+) {
     @TransactionalEventListener(phase = AFTER_COMMIT)
-    fun onBookingCreated(event: BookingCreatedEvent) {
-        log.info("예약 생성: bookingId=${event.bookingId}")
+    fun onBookingCancelled(event: BookingCancelledEvent) {
+        paymentService.refund(event.bookingId)
     }
 }
 ```
@@ -60,15 +113,31 @@ class BookingEventListener {
 
 ---
 
-## 4. 향후 확장
+## 5. 재고 선점과 결제의 관계
+
+예약 생성 시점에 재고를 **선점(차감)**한다. 결제 완료 후 차감하면 결제 중 다른 고객이 동일 객실을 예약할 수 있어 초과 판매 위험이 있다.
+
+```
+재고 차감 시점: 예약 생성 (PENDING)  ← 선택
+재고 복구 시점: 결제 만료 또는 예약 취소
+```
+
+| 대안 | 장점 | 단점 | 판단 |
+|------|------|------|------|
+| **예약 시 선점** | 결제 중 이중 판매 방지 | 미결제 시 재고 점유 (만료로 해결) | **선택** |
+| 결제 후 차감 | 재고 점유 없음 | 동시 결제 시 초과 판매 위험 | 기각 |
+
+---
+
+## 6. 향후 확장
 
 ```
 [현재: In-Process]
-BookingService → ApplicationEventPublisher → BookingEventListener
-                  (같은 JVM, 동기 또는 @Async)
+PaymentService → ApplicationEventPublisher → BookingEventListener
+                  (같은 JVM)
 
 [향후: 메시지 브로커]
-BookingService → KafkaTemplate → [Kafka Topic] → BookingEventConsumer
+PaymentService → KafkaTemplate → [Kafka Topic] → BookingEventConsumer
                   (다른 서비스도 구독 가능)
 ```
 

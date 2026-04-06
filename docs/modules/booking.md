@@ -4,9 +4,9 @@
 
 ## 역할
 
-고객의 숙소 예약 생명주기(생성 → 확정 → 완료/취소)를 관리한다.
+고객의 숙소 예약 생명주기(생성 → 결제 대기 → 확정 → 완료/취소/만료)를 관리한다.
 
-## 패키지 구조 (표준 레이어)
+## 패키지 구조
 
 ```
 booking/
@@ -17,9 +17,28 @@ booking/
 ├── domain/
 │   ├── Booking.kt
 │   └── BookingStatus.kt
-└── repository/
-    └── BookingRepository.kt
+├── repository/
+│   └── BookingRepository.kt
+├── event/
+│   ├── BookingConfirmedEvent.kt
+│   └── BookingCancelledEvent.kt
+└── listener/
+    └── BookingEventListener.kt     # PaymentCompletedEvent 구독
 ```
+
+## 예약 상태 흐름
+
+```
+PENDING ──confirm()──→ CONFIRMED ──cancel()──→ CANCELLED
+   │                       │
+   │                       └──complete()──→ COMPLETED
+   │
+   └──expire()──→ CANCELLED (결제 만료)
+```
+
+- 예약 생성 시 `PENDING` (결제 대기)
+- 결제 완료 이벤트 수신 시 `CONFIRMED`
+- 일정 시간 내 결제 미완료 시 자동 만료 → `CANCELLED` + 재고 복구
 
 ## Entity
 
@@ -27,34 +46,35 @@ booking/
 @Entity
 @Table(name = "bookings")
 class Booking(
-    // ...
-    val guestId: Long,           // Guest ID 참조 (Entity 참조 아님)
-    val roomId: Long,            // Room ID 참조
-    val accommodationId: Long,   // Accommodation ID 참조
+    val guestId: Long,
+    val roomId: Long,
+    val accommodationId: Long,
     val checkIn: LocalDate,
     val checkOut: LocalDate,
     val guestCount: Int,
     val totalPrice: BigDecimal,
-    var status: BookingStatus = BookingStatus.CONFIRMED,
-    val bookingNumber: String,   // 예약번호 (UUID 기반)
+    var status: BookingStatus = BookingStatus.PENDING,
+    val bookingNumber: String,
 ) {
+    fun confirm() {
+        require(status == BookingStatus.PENDING) { "PENDING 상태에서만 확정할 수 있습니다." }
+        status = BookingStatus.CONFIRMED
+    }
+
     fun cancel() {
-        require(status == BookingStatus.CONFIRMED) {
-            "CONFIRMED 상태에서만 취소할 수 있습니다. 현재: $status"
-        }
-        require(checkIn.isAfter(LocalDate.now())) {
-            "체크인 날짜 이전에만 취소할 수 있습니다."
-        }
+        require(status == BookingStatus.CONFIRMED) { "CONFIRMED 상태에서만 취소할 수 있습니다." }
+        require(checkIn.isAfter(LocalDate.now())) { "체크인 날짜 이전에만 취소할 수 있습니다." }
+        status = BookingStatus.CANCELLED
+    }
+
+    fun expire() {
+        require(status == BookingStatus.PENDING) { "PENDING 상태에서만 만료할 수 있습니다." }
         status = BookingStatus.CANCELLED
     }
 
     fun complete() {
-        require(status == BookingStatus.CONFIRMED) {
-            "CONFIRMED 상태에서만 완료할 수 있습니다. 현재: $status"
-        }
-        require(checkIn.isBefore(LocalDate.now())) {
-            "체크인 날짜가 경과해야 완료할 수 있습니다."
-        }
+        require(status == BookingStatus.CONFIRMED) { "CONFIRMED 상태에서만 완료할 수 있습니다." }
+        require(checkIn.isBefore(LocalDate.now())) { "체크인 날짜가 경과해야 완료할 수 있습니다." }
         status = BookingStatus.COMPLETED
     }
 }
@@ -64,49 +84,36 @@ class Booking(
 
 모두 **ID(Long)로만 참조**한다. JPA 연관 금지.
 
-```kotlin
-// O
-val roomId: Long
-val guestId: Long
-val accommodationId: Long
-
-// X — 금지
-@ManyToOne val room: Room
-@ManyToOne val guest: Guest
-```
-
 ## 예약 생성 흐름
 
 ```kotlin
 @Service
 class BookingService(
     private val bookingRepository: BookingRepository,
-    private val inventoryService: InventoryService,      // 다른 모듈 Service
-    private val eventPublisher: ApplicationEventPublisher,
+    private val inventoryService: InventoryService,
+    private val paymentService: PaymentService,
 ) {
 
     @Transactional
-    fun createBooking(guestId: Long, request: CreateBookingRequest): Booking {
-        // 1. 재고 차감 (InventoryService 위임 — Repository 직접 접근 금지)
-        inventoryService.decreaseStock(request.roomId, request.checkIn, request.checkOut)
+    fun createBooking(guestId: Long, command: CreateBookingCommand): Booking {
+        // 1. 재고 선점 (비관적 락)
+        inventoryService.decreaseStock(command.roomId, command.checkIn, command.checkOut)
 
-        // 2. 예약 생성
+        // 2. 예약 생성 (PENDING)
         val booking = Booking(
             guestId = guestId,
-            roomId = request.roomId,
-            accommodationId = request.accommodationId,
-            checkIn = request.checkIn,
-            checkOut = request.checkOut,
-            guestCount = request.guestCount,
-            totalPrice = request.totalPrice,
+            roomId = command.roomId,
+            accommodationId = command.accommodationId,
+            checkIn = command.checkIn,
+            checkOut = command.checkOut,
+            guestCount = command.guestCount,
+            totalPrice = totalPrice,
             bookingNumber = UUID.randomUUID().toString().substring(0, 8).uppercase(),
         )
         bookingRepository.save(booking)
 
-        // 3. 이벤트 발행 (필수)
-        eventPublisher.publishEvent(
-            BookingCreatedEvent(booking.id, booking.roomId, booking.checkIn, booking.checkOut)
-        )
+        // 3. 결제 요청 생성 (PENDING)
+        paymentService.createPayment(booking.id, booking.totalPrice)
 
         return booking
     }
@@ -117,51 +124,88 @@ class BookingService(
 
 | 규칙 | 이유 |
 |------|------|
+| 재고 차감은 예약 생성 시 (PENDING) | 결제 중 이중 판매 방지 (재고 선점) |
 | 재고 차감은 `InventoryService.decreaseStock()` 호출 | Repository 직접 접근 시 비관적 락 누락 위험 |
-| 예약 생성 시 `BookingCreatedEvent` 발행 필수 | 로깅, 통계, 향후 알림 연동 |
-| 예약 취소 시 `BookingCancelledEvent` 발행 필수 | 재고 복구 트리거 |
-| 상태 변경은 Entity 메서드로만 | `booking.cancel()` (O), `booking.status = CANCELLED` (X) |
+| 상태 변경은 Entity 메서드로만 | `booking.confirm()` (O), `booking.status = CONFIRMED` (X) |
+
+## 결제 완료 → 예약 확정 흐름
+
+결제 모듈이 `PaymentCompletedEvent`를 발행하면, BookingEventListener가 구독하여 예약을 확정한다.
+
+```kotlin
+@Component
+class BookingEventListener(
+    private val bookingService: BookingService,
+) {
+    @TransactionalEventListener(phase = AFTER_COMMIT)
+    fun onPaymentCompleted(event: PaymentCompletedEvent) {
+        bookingService.confirmBooking(event.bookingId)
+    }
+}
+```
+
+```kotlin
+// BookingService
+@Transactional
+fun confirmBooking(bookingId: Long) {
+    val booking = findById(bookingId)
+    booking.confirm()
+    eventPublisher.publishEvent(
+        BookingConfirmedEvent(booking.id, booking.roomId, booking.checkIn, booking.checkOut)
+    )
+}
+```
 
 ## 예약 취소 흐름
 
 ```kotlin
 @Transactional
 fun cancelBooking(guestId: Long, bookingId: Long) {
-    val booking = bookingRepository.findById(bookingId)
-        .orElseThrow { BookingNotFoundException(bookingId) }
-
-    // 소유권 검증
+    val booking = findById(bookingId)
     require(booking.guestId == guestId) { "자신의 예약만 취소할 수 있습니다." }
 
-    // 1. 상태 변경 (Entity 메서드 — 비즈니스 규칙 검증 포함)
+    // 1. 상태 변경
     booking.cancel()
 
     // 2. 재고 복구
     inventoryService.restoreStock(booking.roomId, booking.checkIn, booking.checkOut)
 
-    // 3. 이벤트 발행 (필수)
+    // 3. 이벤트 발행 → PaymentEventListener가 환불 처리
     eventPublisher.publishEvent(
         BookingCancelledEvent(booking.id, booking.roomId, booking.checkIn, booking.checkOut)
     )
 }
 ```
 
-## 예약 상태 흐름
+## 미결제 예약 만료
 
-```
-CONFIRMED ──cancel()──→ CANCELLED
-CONFIRMED ──complete()──→ COMPLETED
-```
+`@Scheduled`로 PENDING 상태에서 일정 시간(30분) 경과한 예약을 자동 취소한다.
 
-- `PENDING` 상태는 현재 사용하지 않는다 (결제 시스템 미구현)
-- 예약 생성 시 바로 `CONFIRMED`
-- 체크인 날짜 경과 후 배치로 `COMPLETED` 처리 (또는 수동)
+```kotlin
+@Component
+class BookingExpiryScheduler(
+    private val bookingRepository: BookingRepository,
+    private val inventoryService: InventoryService,
+) {
+    @Scheduled(fixedRate = 60_000) // 1분 간격
+    @Transactional
+    fun expirePendingBookings() {
+        val cutoff = LocalDateTime.now().minusMinutes(30)
+        val expired = bookingRepository.findByStatusAndCreatedAtBefore(BookingStatus.PENDING, cutoff)
+        expired.forEach { booking ->
+            booking.expire()
+            inventoryService.restoreStock(booking.roomId, booking.checkIn, booking.checkOut)
+        }
+    }
+}
+```
 
 ## 이벤트
 
-| 이벤트 | 발행 시점 | 페이로드 |
-|--------|----------|---------|
-| `BookingCreatedEvent` | 예약 생성 | bookingId, roomId, checkIn, checkOut |
-| `BookingCancelledEvent` | 예약 취소 | bookingId, roomId, checkIn, checkOut |
+| 이벤트 | 발행 시점 | 페이로드 | 구독자 |
+|--------|----------|---------|--------|
+| `BookingConfirmedEvent` | 결제 완료 후 예약 확정 | bookingId, roomId, checkIn, checkOut | (향후 알림 서비스) |
+| `BookingCancelledEvent` | 예약 취소 | bookingId, roomId, checkIn, checkOut | PaymentEventListener (환불) |
 
 이벤트 구독은 `@TransactionalEventListener(phase = AFTER_COMMIT)` 사용.
+상세 이벤트 설계는 [event.md](../architecture/event.md) 참조.

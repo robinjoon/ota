@@ -139,7 +139,7 @@ data class AccommodationResponse(
 /api/extranet/**              → 파트너용 (Role: PARTNER)
 /api/accommodations/**        → 고객용 검색/조회
 /api/bookings/**              → 고객용 예약
-/api/admin/**                 → 관리자용 (Role: ADMIN)
+/api/payments/**              → 결제 콜백
 ```
 
 ## 페이징 응답

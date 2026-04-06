@@ -24,7 +24,6 @@
 
 **예외:**
 - `search` 모듈의 Service는 다른 모듈의 Repository를 읽기 전용으로 직접 사용 가능 (읽기 전용 조합 모듈)
-- `admin` 모듈의 Service는 다른 모듈의 Service를 통해서만 작업
 
 ## Command DTO
 
@@ -47,7 +46,6 @@ data class CreateAccommodationCommand(
 @Service
 class AccommodationService(
     private val accommodationRepository: AccommodationRepository,
-    private val eventPublisher: ApplicationEventPublisher,
 ) {
 
     @Transactional
@@ -60,16 +58,6 @@ class AccommodationService(
             // ...
         )
         return accommodationRepository.save(accommodation)
-    }
-
-    @Transactional
-    fun approve(accommodationId: Long) {
-        val accommodation = accommodationRepository.findById(accommodationId)
-            .orElseThrow { NotFoundException("ACCOMMODATION_NOT_FOUND", "숙소를 찾을 수 없습니다.") }
-
-        accommodation.approve()  // 도메인 메서드 호출 (상태 검증은 Entity 내부)
-
-        eventPublisher.publishEvent(AccommodationApprovedEvent(accommodation.id))
     }
 
     @Transactional(readOnly = true)
@@ -111,16 +99,26 @@ class BookingService(
 
 ## 이벤트 발행 패턴
 
-```kotlin
-// 이벤트 발행 시점: 트랜잭션 커밋 전에 발행
-eventPublisher.publishEvent(BookingCreatedEvent(booking.id, booking.roomId, ...))
+이벤트는 **실제 비즈니스 후속 작업이 있는 경우에만** 발행한다. 구독자가 로깅뿐이라면 이벤트를 도입하지 않는다.
 
-// 이벤트 구독: @TransactionalEventListener 사용
+```kotlin
+// 발행: 트랜잭션 내에서 발행, 구독자는 커밋 후 실행
+@Transactional
+fun cancelBooking(guestId: Long, bookingId: Long) {
+    // ... 취소 로직 ...
+    eventPublisher.publishEvent(
+        BookingCancelledEvent(booking.id, booking.roomId, booking.checkIn, booking.checkOut)
+    )
+}
+
+// 구독: @TransactionalEventListener — 트랜잭션 커밋 후 실행 (롤백 시 실행 안 됨)
 @Component
-class BookingEventListener {
+class PaymentEventListener(private val paymentService: PaymentService) {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    fun onBookingCreated(event: BookingCreatedEvent) {
-        // 트랜잭션 커밋 후 실행 (롤백 시 실행 안 됨)
+    fun onBookingCancelled(event: BookingCancelledEvent) {
+        paymentService.refund(event.bookingId)  // 실제 비즈니스 작업
     }
 }
 ```
+
+상세 이벤트 설계는 [event.md](../architecture/event.md) 참조.

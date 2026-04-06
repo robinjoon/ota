@@ -7,7 +7,6 @@
 |------|------|
 | [overview.md](overview.md) | 아키텍처 스타일, 패키지 구조, 레이어 규칙, 모듈 간 의존 수칙 |
 | [event.md](event.md) | 이벤트 기반 아키텍처 설계 |
-| [security.md](security.md) | 인증/인가 설계 |
 | [monitoring.md](monitoring.md) | 모니터링 설계 |
 | [concurrency.md](concurrency.md) | 동시성 제어 전략 의사결정 (대안 비교 + 비관적 락 선택 근거) |
 
@@ -28,4 +27,4 @@
 | [../modules/booking.md](../modules/booking.md) | `**/booking/**` |
 | [../modules/search.md](../modules/search.md) | `**/search/**` |
 | [../modules/supplier.md](../modules/supplier.md) | `**/supplier/**` |
-| [../modules/admin.md](../modules/admin.md) | `**/admin/**` |
+| [../modules/payment.md](../modules/payment.md) | `**/payment/**` |

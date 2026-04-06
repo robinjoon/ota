@@ -75,8 +75,17 @@ erDiagram
         date check_out
         int guest_count
         decimal total_price
-        varchar status "CONFIRMED | CANCELLED | COMPLETED"
+        varchar status "PENDING | CONFIRMED | CANCELLED | COMPLETED"
         varchar booking_number UK
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    payments {
+        bigint id PK
+        bigint booking_id FK
+        decimal amount
+        varchar status "PENDING | COMPLETED | REFUNDED"
         timestamp created_at
         timestamp updated_at
     }
@@ -88,6 +97,7 @@ erDiagram
     guests ||--o{ bookings : "예약"
     rooms ||--o{ bookings : "예약 대상"
     accommodations ||--o{ bookings : "예약 대상"
+    bookings ||--|| payments : "결제"
 ```
 
 ## 인덱스 전략
@@ -99,6 +109,8 @@ erDiagram
 | room_rates | uk_room_rate_room_date | (room_id, date) UNIQUE | 날짜별 요금 조회 + 중복 방지 |
 | room_inventories | uk_room_inventory_room_date | (room_id, date) UNIQUE | 날짜별 재고 조회 + 중복 방지 + FOR UPDATE |
 | bookings | idx_booking_guest_status | (guest_id, status) | 고객별 예약 조회 |
+| bookings | idx_booking_status_created | (status, created_at) | 미결제 예약 만료 배치 조회 |
+| payments | uk_payment_booking | (booking_id) UNIQUE | 예약당 결제 1건 |
 
 ## 모듈 간 참조 규칙
 
@@ -108,6 +120,7 @@ erDiagram
 Booking.roomId: Long          (Room 참조)
 Booking.guestId: Long         (Guest 참조)
 Booking.accommodationId: Long (Accommodation 참조)
+Payment.bookingId: Long         (Booking 참조)
 Accommodation.partnerId: Long (Partner 참조)
 Room.accommodationId: Long    (Accommodation 참조)
 RoomRate.roomId: Long         (Room 참조)

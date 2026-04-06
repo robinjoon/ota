@@ -61,22 +61,14 @@
 
 | Method | URL | 설명 |
 |--------|-----|------|
-| POST | `/api/bookings` | 예약 생성 |
+| POST | `/api/bookings` | 예약 생성 (PENDING 상태, 재고 선점) |
 | GET | `/api/bookings/{id}` | 예약 상세 (본인만) |
 | GET | `/api/bookings` | 내 예약 목록 |
-| POST | `/api/bookings/{id}/cancel` | 예약 취소 |
+| POST | `/api/bookings/{id}/cancel` | 예약 취소 (CONFIRMED → CANCELLED, 환불 이벤트 발행) |
 
----
-
-## Admin — `/api/admin`
+### 결제
 
 | Method | URL | 설명 |
 |--------|-----|------|
-| GET | `/api/admin/accommodations` | 전체 숙소 목록 (상태별 필터) |
-| POST | `/api/admin/accommodations/{id}/approve` | 숙소 승인 |
-| POST | `/api/admin/accommodations/{id}/reject` | 숙소 반려 |
-| GET | `/api/admin/bookings` | 전체 예약 목록 |
-| POST | `/api/admin/partners` | 파트너 등록 (Admin이 제휴 계약 기반으로 등록) |
-| GET | `/api/admin/partners` | 파트너 목록 |
-| GET | `/api/admin/partners/{id}` | 파트너 상세 |
-| POST | `/api/admin/partners/{id}/deactivate` | 파트너 비활성 |
+| POST | `/api/payments/{bookingId}/complete` | 결제 완료 (Mock PG 콜백, PENDING → CONFIRMED) |
+
