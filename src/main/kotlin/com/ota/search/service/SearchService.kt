@@ -8,15 +8,23 @@ import com.ota.common.exception.NotFoundException
 import com.ota.rate.repository.RoomRateRepository
 import com.ota.room.repository.RoomRepository
 import com.ota.search.dto.SearchResult
+import com.ota.search.dto.SearchSource
+import com.ota.search.dto.UnifiedSearchResult
 import com.ota.search.repository.SearchQueryRepository
+import com.ota.supplier.adapter.SupplierAdapter
+import com.ota.supplier.client.SupplierClient
+import org.slf4j.LoggerFactory
 import org.springframework.cache.annotation.Cacheable
 import org.springframework.data.domain.Page
+import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 
 @Service
 class SearchService(
@@ -24,27 +32,63 @@ class SearchService(
     private val accommodationRepository: AccommodationRepository,
     private val roomRepository: RoomRepository,
     private val roomRateRepository: RoomRateRepository,
+    private val supplierClient: SupplierClient,
+    private val supplierAdapter: SupplierAdapter,
 ) {
 
+    private val log = LoggerFactory.getLogger(javaClass)
+
     @Transactional(readOnly = true)
-    fun search(command: SearchCommand, pageable: Pageable): Page<SearchResult> {
+    fun search(command: SearchCommand, pageable: Pageable): Page<UnifiedSearchResult> {
         validateDateRange(command.checkIn, command.checkOut)
         if (command.minPrice != null && command.maxPrice != null && command.minPrice > command.maxPrice) {
             throw InvalidArgumentException(message = "최소 가격이 최대 가격보다 클 수 없습니다.")
         }
         val nights = ChronoUnit.DAYS.between(command.checkIn, command.checkOut)
 
-        return searchQueryRepository.searchWithAvailability(
-            checkIn = command.checkIn,
-            checkOut = command.checkOut,
-            nights = nights,
-            region = command.region,
-            guestCount = command.guestCount,
-            accommodationType = command.accommodationType,
-            minPrice = command.minPrice,
-            maxPrice = command.maxPrice,
-            pageable = pageable,
-        )
+        val localFuture = CompletableFuture.supplyAsync {
+            searchQueryRepository.searchWithAvailability(
+                checkIn = command.checkIn,
+                checkOut = command.checkOut,
+                nights = nights,
+                region = command.region,
+                guestCount = command.guestCount,
+                accommodationType = command.accommodationType,
+                minPrice = command.minPrice,
+                maxPrice = command.maxPrice,
+                pageable = pageable,
+            )
+        }
+
+        val supplierFuture = CompletableFuture.supplyAsync {
+            searchSupplier(command)
+        }
+
+        val localResults = localFuture.get()
+        val supplierResults = try {
+            supplierFuture.get(3, TimeUnit.SECONDS)
+        } catch (e: Exception) {
+            log.warn("Supplier 검색 실패, 자사 결과만 반환: {}", e.message)
+            emptyList()
+        }
+
+        val unified = localResults.content.map { UnifiedSearchResult.fromLocal(it) } + supplierResults
+        return PageImpl(unified, pageable, localResults.totalElements + supplierResults.size)
+    }
+
+    private fun searchSupplier(command: SearchCommand): List<UnifiedSearchResult> {
+        return try {
+            val response = supplierClient.searchProperties(
+                checkIn = command.checkIn,
+                checkOut = command.checkOut,
+                region = command.region,
+                guestCount = command.guestCount,
+            )
+            supplierAdapter.toSearchResults(response.properties).map { UnifiedSearchResult.fromSupplier(it) }
+        } catch (e: Exception) {
+            log.warn("Supplier 검색 실패: {}", e.message)
+            emptyList()
+        }
     }
 
     @Cacheable(

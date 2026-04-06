@@ -11,7 +11,11 @@ import com.ota.fixture.createRoomRate
 import com.ota.rate.repository.RoomRateRepository
 import com.ota.room.repository.RoomRepository
 import com.ota.search.dto.SearchResult
+import com.ota.search.dto.SearchSource
 import com.ota.search.repository.SearchQueryRepository
+import com.ota.supplier.adapter.SupplierAdapter
+import com.ota.supplier.client.SupplierClient
+import com.ota.supplier.dto.SupplierSearchResponse
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -44,6 +48,12 @@ class SearchServiceTest {
     lateinit var roomRepository: RoomRepository
 
     @Mock
+    lateinit var supplierClient: SupplierClient
+
+    @Mock
+    lateinit var supplierAdapter: SupplierAdapter
+
+    @Mock
     lateinit var roomRateRepository: RoomRateRepository
 
     @InjectMocks
@@ -56,9 +66,9 @@ class SearchServiceTest {
     // --- 숙소 검색 ---
 
     @Test
-    fun `체크인-아웃 날짜로 숙소를 검색할 수 있다`() {
+    fun `체크인-아웃 날짜로 숙소를 검색하면 자사와 Supplier 결과가 병합된다`() {
         // given
-        val results = listOf(
+        val localResults = listOf(
             SearchResult(
                 accommodationId = 1L,
                 accommodationName = "호텔 A",
@@ -76,7 +86,10 @@ class SearchServiceTest {
             searchQueryRepository.searchWithAvailability(
                 any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), any(),
             ),
-        ).thenReturn(PageImpl(results, pageable, 1))
+        ).thenReturn(PageImpl(localResults, pageable, 1))
+
+        whenever(supplierClient.searchProperties(any(), any(), anyOrNull(), anyOrNull()))
+            .thenReturn(SupplierSearchResponse(properties = emptyList()))
 
         val command = SearchCommand(checkIn = checkIn, checkOut = checkOut)
 
@@ -86,7 +99,7 @@ class SearchServiceTest {
         // then
         assertThat(result.content).hasSize(1)
         assertThat(result.content[0].accommodationName).isEqualTo("호텔 A")
-        assertThat(result.content[0].totalPrice).isEqualByComparingTo(BigDecimal("300000"))
+        assertThat(result.content[0].source).isEqualTo(SearchSource.LOCAL)
     }
 
     @Test
@@ -97,6 +110,9 @@ class SearchServiceTest {
                 any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), any(),
             ),
         ).thenReturn(PageImpl(emptyList()))
+
+        whenever(supplierClient.searchProperties(any(), any(), anyOrNull(), anyOrNull()))
+            .thenReturn(SupplierSearchResponse(properties = emptyList()))
 
         val command = SearchCommand(checkIn = checkIn, checkOut = checkOut)
 
@@ -125,6 +141,9 @@ class SearchServiceTest {
                 any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull(), any(),
             ),
         ).thenReturn(PageImpl(emptyList()))
+
+        whenever(supplierClient.searchProperties(any(), any(), anyOrNull(), anyOrNull()))
+            .thenReturn(SupplierSearchResponse(properties = emptyList()))
 
         val command = SearchCommand(
             checkIn = checkIn,

@@ -2,9 +2,9 @@ package com.ota.search.controller
 
 import com.ota.accommodation.domain.AccommodationType
 import com.ota.common.dto.ApiResponse
-import com.ota.search.dto.SearchResult
+import com.ota.search.dto.SearchSource
+import com.ota.search.dto.UnifiedSearchResult
 import com.ota.search.service.AccommodationRateResult
-import com.ota.search.service.DailyRate
 import com.ota.search.service.GetAccommodationRatesCommand
 import com.ota.search.service.RoomRateDetail
 import com.ota.search.service.SearchCommand
@@ -92,29 +92,27 @@ data class AccommodationRatesRequest(
 }
 
 data class SearchResultResponse(
-    val accommodationId: Long,
+    val accommodationId: String,
     val accommodationName: String,
     val accommodationType: AccommodationType,
     val region: String,
     val address: String,
-    val roomId: Long,
     val roomName: String,
     val maxOccupancy: Int,
     val totalPrice: BigDecimal,
-    val minAvailableCount: Int,
+    val source: SearchSource,
 ) {
     companion object {
-        fun from(result: SearchResult) = SearchResultResponse(
+        fun from(result: UnifiedSearchResult) = SearchResultResponse(
             accommodationId = result.accommodationId,
             accommodationName = result.accommodationName,
             accommodationType = result.accommodationType,
             region = result.region,
             address = result.address,
-            roomId = result.roomId,
             roomName = result.roomName,
             maxOccupancy = result.maxOccupancy,
             totalPrice = result.totalPrice,
-            minAvailableCount = result.minAvailableCount,
+            source = result.source,
         )
     }
 }
