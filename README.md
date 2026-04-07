@@ -80,6 +80,7 @@ com.ota
 | POST | `/api/bookings/{id}/cancel` | 예약 취소 (재고 복구) |
 | GET | `/api/bookings/{id}` | 예약 상세 |
 | GET | `/api/bookings` | 내 예약 목록 |
+| POST | `/api/payments/{bookingId}/complete` | 결제 완료 (예약 확정 트리거) |
 
 ## 선택과 집중
 
