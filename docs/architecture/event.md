@@ -134,7 +134,28 @@ class PaymentEventListener(
 
 ---
 
-## 6. 향후 확장
+## 6. 현재 한계와 개선 방향
+
+### 리스너 실패 시 데이터 불일치
+
+현재 `@TransactionalEventListener(AFTER_COMMIT)` + `Propagation.REQUIRES_NEW` 조합을 사용한다.
+이는 원본 트랜잭션이 커밋된 후 리스너가 별도 트랜잭션에서 실행되므로, **리스너가 실패해도 원본 트랜잭션은 롤백되지 않는다.**
+
+예를 들어 `PaymentCompletedEvent` 리스너에서 `confirmBooking()`이 실패하면, 결제는 COMPLETED인데 예약은 PENDING으로 남는 불일치가 발생할 수 있다.
+
+현재 모놀리스 환경에서 이 시나리오가 발생할 확률은 매우 낮다 (같은 DB, 같은 JVM). 그러나 메시지 브로커 전환 시에는 네트워크 장애 등으로 발생 가능성이 높아진다.
+
+**개선 방향:**
+
+| 방안 | 설명 | 적용 시점 |
+|------|------|----------|
+| Spring Retry | 리스너에 `@Retryable`을 적용하여 일시적 실패 시 재시도 | 단기 |
+| Transactional Outbox | 이벤트를 outbox 테이블에 저장 후 별도 폴러가 발행. 발행 보장 | 메시지 브로커 전환 시 |
+| Dead Letter 처리 | 재시도 초과 시 실패 이벤트를 별도 테이블에 기록, 운영자 알림 | 메시지 브로커 전환 시 |
+
+---
+
+## 7. 향후 확장: 메시지 브로커 전환
 
 ```
 [현재: In-Process]
@@ -150,3 +171,4 @@ PaymentService → KafkaTemplate → [Kafka Topic] → BookingEventConsumer
 - 이벤트 발행: `ApplicationEventPublisher` → `KafkaTemplate`
 - 이벤트 구독: `@TransactionalEventListener` → `@KafkaListener`
 - 이벤트 클래스 자체는 변경 없음
+- Transactional Outbox 패턴 도입으로 발행 보장 추가
