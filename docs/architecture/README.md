@@ -10,7 +10,9 @@
 | [monitoring.md](monitoring.md) | 모니터링 설계 |
 | [concurrency.md](concurrency.md) | 동시성 제어 전략 의사결정 (대안 비교 + 비관적 락 선택 근거) |
 
-### 레이어별 구현 가이드 (layers/) — Hook으로 강제 읽기
+### 레이어별 구현 가이드 (layers/) — AI 에이전트용
+
+> 이 문서들은 AI 에이전트가 코드를 생성할 때 아키텍처 규칙을 준수하도록 작성한 가이드입니다. PreToolUse 훅이 파일 수정 시 해당 레이어 문서를 자동으로 주입하여 일관성을 보장합니다.
 | 문서 | 트리거 경로 |
 |------|------------|
 | [../layers/domain.md](../layers/domain.md) | `**/domain/**` |
