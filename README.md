@@ -90,6 +90,7 @@ com.ota
 - **동시성 제어**: 5개 대안을 비교 분석 후 비관적 락 선택. `SELECT ... FOR UPDATE` + `ORDER BY` 데드락 방지. CountDownLatch 기반 동시성 테스트로 검증 ([의사결정 문서](docs/architecture/concurrency.md))
 - **대규모 요금 조회**: Rate/Inventory 테이블 분리(락 경합 전파 방지) + Caffeine 캐싱(TTL 5분) + readOnly 트랜잭션 + B-tree 인덱스
 - **Supplier 통합**: 인터페이스 + Mock 구현체 패턴으로 외부 의존 없이 구현. 자사 검색과 병렬 실행, 3초 타임아웃, 실패 시 자사 결과만 반환 (장애 격리)
+- **이벤트 기반 결제 연동**: PaymentCompletedEvent → 예약 확정, BookingCancelledEvent → 환불. `@TransactionalEventListener(AFTER_COMMIT)` 기반 ([event.md](docs/architecture/event.md))
 
 ### 설계만 수행한 것
 
@@ -98,7 +99,6 @@ com.ota
 - **Admin API**: 시간 제약으로 미구현. PartnerController(등록/조회)만 존재
 - **인증/인가**: X-User-Id 헤더 기반 소유권 검증만 구현. Role 기반 접근 제어는 미구현
 - **모니터링**: Actuator + 메트릭 설계 ([monitoring.md](docs/architecture/monitoring.md))
-- **이벤트 아키텍처**: ApplicationEvent 기반 구현 완료 ([event.md](docs/architecture/event.md))
 
 ## 설계 문서
 

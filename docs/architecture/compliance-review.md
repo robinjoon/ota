@@ -2,7 +2,6 @@
 
 > 검토일: 2026-04-07
 > 범위: 전 모듈 레이어 규칙 + 모듈 간 의존성
-> Payment 모듈은 미구현 상태로, Payment 파생 위반은 별도 분류
 
 ---
 
@@ -100,17 +99,17 @@
 
 ---
 
-## 4. Payment 파생 (별도 분류)
+## 4. Payment 모듈 반영 완료
 
-Payment 모듈 구현 시 Booking 모듈에 함께 반영해야 할 항목:
+Payment 모듈 구현 시 Booking 모듈에 함께 반영한 항목 (2026-04-07 완료):
 
-| 항목 | 설명 |
-|------|------|
-| BookingStatus.PENDING 추가 | 결제 대기 상태 |
-| 기본 상태값 PENDING으로 변경 | 현재 CONFIRMED 초기화 → PENDING |
-| confirm(), expire() 메서드 추가 | PENDING→CONFIRMED, PENDING→CANCELLED |
-| event/, listener/ 패키지 생성 | BookingConfirmedEvent, BookingCancelledEvent |
-| BookingEventListener | PaymentCompletedEvent 구독 → 예약 확정 |
-| BookingCancelledEvent 발행 | cancelBooking()에서 이벤트 발행 → 환불 트리거 |
-| BookingExpiryScheduler | PENDING 30분 초과 자동 만료 + 재고 복구 |
-| PaymentService 의존성 추가 | 예약 생성 시 결제 요청 생성 |
+| 항목 | 설명 | 상태 |
+|------|------|:----:|
+| BookingStatus.PENDING 추가 | 결제 대기 상태 | ✅ |
+| 기본 상태값 PENDING으로 변경 | CONFIRMED 초기화 → PENDING | ✅ |
+| confirm(), expire() 메서드 추가 | PENDING→CONFIRMED, PENDING→CANCELLED | ✅ |
+| event/, listener/ 패키지 생성 | BookingConfirmedEvent, BookingCancelledEvent | ✅ |
+| BookingEventListener | PaymentCompletedEvent 구독 → 예약 확정 | ✅ |
+| BookingCancelledEvent 발행 | cancelBooking()에서 이벤트 발행 → 환불 트리거 | ✅ |
+| BookingExpiryScheduler | PENDING 30분 초과 자동 만료 + 재고 복구 | ✅ |
+| PaymentService 의존성 추가 | 예약 생성 시 결제 요청 생성 | ✅ |

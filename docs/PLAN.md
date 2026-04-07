@@ -1,5 +1,7 @@
 # OTA 숙박 플랫폼 개발 계획서
 
+> **이 문서는 Day 1 초안입니다. Day 4 시점에 [PLAN-v2.md](PLAN-v2.md)로 대체되었습니다.**
+
 > 총 가용 시간: ~26시간 (7일)
 > 기술 스택: Java 21, Kotlin 1.9, Spring Boot 3.5, Gradle Kotlin DSL, PostgreSQL
 

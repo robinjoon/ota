@@ -57,24 +57,36 @@ class Booking(
     val bookingNumber: String,
 ) {
     fun confirm() {
-        require(status == BookingStatus.PENDING) { "PENDING 상태에서만 확정할 수 있습니다." }
+        if (status != BookingStatus.PENDING) {
+            throw InvalidStateException(message = "PENDING 상태에서만 확정할 수 있습니다. 현재: $status")
+        }
         status = BookingStatus.CONFIRMED
     }
 
     fun cancel() {
-        require(status == BookingStatus.CONFIRMED) { "CONFIRMED 상태에서만 취소할 수 있습니다." }
-        require(checkIn.isAfter(LocalDate.now())) { "체크인 날짜 이전에만 취소할 수 있습니다." }
+        if (status != BookingStatus.CONFIRMED) {
+            throw InvalidStateException(message = "CONFIRMED 상태에서만 취소할 수 있습니다. 현재: $status")
+        }
+        if (!checkIn.isAfter(LocalDate.now())) {
+            throw InvalidStateException(message = "체크인 날짜 이전에만 취소할 수 있습니다.")
+        }
         status = BookingStatus.CANCELLED
     }
 
     fun expire() {
-        require(status == BookingStatus.PENDING) { "PENDING 상태에서만 만료할 수 있습니다." }
+        if (status != BookingStatus.PENDING) {
+            throw InvalidStateException(message = "PENDING 상태에서만 만료할 수 있습니다. 현재: $status")
+        }
         status = BookingStatus.CANCELLED
     }
 
     fun complete() {
-        require(status == BookingStatus.CONFIRMED) { "CONFIRMED 상태에서만 완료할 수 있습니다." }
-        require(checkIn.isBefore(LocalDate.now())) { "체크인 날짜가 경과해야 완료할 수 있습니다." }
+        if (status != BookingStatus.CONFIRMED) {
+            throw InvalidStateException(message = "CONFIRMED 상태에서만 완료할 수 있습니다. 현재: $status")
+        }
+        if (!checkIn.isBefore(LocalDate.now())) {
+            throw InvalidStateException(message = "체크인 날짜가 경과해야 완료할 수 있습니다.")
+        }
         status = BookingStatus.COMPLETED
     }
 }
@@ -162,7 +174,9 @@ fun confirmBooking(bookingId: Long) {
 @Transactional
 fun cancelBooking(guestId: Long, bookingId: Long) {
     val booking = findById(bookingId)
-    require(booking.guestId == guestId) { "자신의 예약만 취소할 수 있습니다." }
+    if (booking.guestId != guestId) {
+        throw ForbiddenException(message = "자신의 예약만 취소할 수 있습니다.")
+    }
 
     // 1. 상태 변경
     booking.cancel()

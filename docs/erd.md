@@ -85,7 +85,8 @@ erDiagram
         bigint id PK
         bigint booking_id FK
         decimal amount
-        varchar status "PENDING | COMPLETED | REFUNDED"
+        varchar status "PENDING | COMPLETED | CANCELLED | REFUNDED"
+        bigint version "낙관적 락 (@Version)"
         timestamp created_at
         timestamp updated_at
     }
