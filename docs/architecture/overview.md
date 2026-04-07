@@ -188,3 +188,9 @@ com.ota
 방법 3: 도메인 이벤트
   → PaymentService가 PaymentCompletedEvent 발행 → BookingService가 구독하여 예약 확정
 ```
+
+### 모듈 간 트랜잭션 경계
+
+현재 BookingService는 한 `@Transactional` 안에서 InventoryService, RoomRateService, PaymentService를 동기 호출한다. **모듈러 모놀리스 + 단일 DB이기에 가능한 구조**이며, 단일 트랜잭션으로 전 구간의 원자성을 보장한다.
+
+MSA로 전환하여 각 모듈이 독립 DB를 갖게 되면, 단일 트랜잭션이 불가능하므로 Saga 패턴(Choreography 또는 Orchestration)으로 전환이 필요하다. 현재 이벤트 기반 구조(PaymentCompletedEvent → BookingConfirmedEvent)가 이미 Choreography Saga의 일부 형태를 갖추고 있어, 전환 시 이벤트를 메시지 브로커로 교체하는 것으로 대응 가능하다.

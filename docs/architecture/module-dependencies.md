@@ -119,10 +119,12 @@ sequenceDiagram
 ## 설계 원칙
 
 1. **모듈 간 참조는 ID(Long)로만** — JPA 연관(@ManyToOne) 금지
-2. **Service → Service 호출이 기본** — Repository 직접 접근은 search/booking에만 허용
-3. **search는 읽기 전용** — 쓰기 연산, 비관적 락 사용 금지
-4. **supplier는 장애 격리** — 실패해도 자사 결과에 영향 없음
-5. **booking이 트랜잭션 허브** — 재고 차감은 반드시 InventoryService를 통해 수행 (비관적 락 보장)
+2. **Service → Service 호출이 기본** — Repository 직접 접근은 search에만 허용
+3. **search의 Repository 직접 접근 근거** — 검색은 4개 테이블(Accommodation, Room, Rate, Inventory)을 단일 JOIN 쿼리로 조회해야 성능 요건을 충족한다. Service 체인으로는 N+1 쿼리가 발생하고, 각 모듈 Service에 검색 전용 메서드를 추가하면 모듈의 책임이 오염된다. 읽기 전용 조합 모듈이므로 데이터 무결성에 영향 없음
+4. **search는 읽기 전용** — 쓰기 연산, 비관적 락 사용 금지
+5. **supplier는 장애 격리** — 실패해도 자사 결과에 영향 없음
+6. **booking이 트랜잭션 허브** — 재고 차감은 반드시 InventoryService를 통해 수행 (비관적 락 보장)
+7. **순환 의존 금지** — 모듈 A → B, B → A 양방향 호출 금지. 양방향 통신이 필요하면 이벤트로 끊는다 (예: Booking ↔ Payment는 이벤트 기반)
 
 ## 확장 방향: 검색 모듈 분리
 
