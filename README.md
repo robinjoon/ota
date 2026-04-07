@@ -108,7 +108,7 @@ com.ota
 | [아키텍처 개요](docs/architecture/overview.md) | 모듈러 모놀리스, 패키지 구조, 레이어 규칙 |
 | [동시성 제어](docs/architecture/concurrency.md) | 5개 대안 비교 + 비관적 락 선택 근거 |
 | [도메인 리서치](docs/domain-research.md) | Booking.com, Agoda 기반 도메인 구조 조사 |
-| [API 명세](docs/api-spec.md) | 전체 API 엔드포인트 정의 |
+| [모듈 의존 관계](docs/architecture/module-dependencies.md) | 모듈 간 의존 다이어그램 + 설계 원칙 |
 | [Progress Journal](docs/progress-journal/) | 일별 작업 기록 + 의사결정 + AI 활용 기록 |
 
 ## 테스트
@@ -116,6 +116,8 @@ com.ota
 | 분류 | 내용 |
 |------|------|
 | 단위 테스트 | Entity 비즈니스 규칙, Service 로직 (TDD) |
-| 통합 테스트 | Extranet 전체 흐름 28건 (H2 + MockMvc) |
+| 통합 테스트 | Extranet 전체 흐름 28건 + Payment 결제/확정/취소/환불 5건 |
 | 동시성 테스트 | 재고 1개, 10개 동시 예약 → 1건만 성공 검증 |
 | 아키텍처 테스트 | ArchUnit으로 레이어 의존 방향 강제 |
+
+ExtranetIntegrationTest가 파트너 등록→숙소→객실→요금→재고 설정 흐름을, PaymentIntegrationTest가 예약→결제 완료→확정→취소→환불→만료 흐름을 각각 검증하여 핵심 비즈니스 흐름을 end-to-end로 커버합니다.
