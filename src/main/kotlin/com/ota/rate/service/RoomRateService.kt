@@ -5,9 +5,12 @@ import com.ota.common.exception.InvalidArgumentException
 import com.ota.rate.domain.RoomRate
 import com.ota.rate.repository.RoomRateRepository
 import com.ota.room.service.RoomService
-import org.springframework.cache.annotation.CacheEvict
+import org.springframework.cache.CacheManager
+import org.springframework.cache.caffeine.CaffeineCache
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionSynchronization
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.math.BigDecimal
 import java.time.LocalDate
 
@@ -16,15 +19,16 @@ class RoomRateService(
     private val roomRateRepository: RoomRateRepository,
     private val roomService: RoomService,
     private val accommodationService: AccommodationService,
+    private val cacheManager: CacheManager,
 ) {
 
-    @CacheEvict(cacheNames = ["accommodationRates"], allEntries = true)
     @Transactional
     fun setRates(roomId: Long, partnerId: Long, command: SetRatesCommand): List<RoomRate> {
         if (command.rates.isEmpty()) {
             throw InvalidArgumentException(message = "설정할 요금이 비어 있습니다.")
         }
-        verifyRoomOwnership(roomId, partnerId)
+        val accommodationId = verifyRoomOwnership(roomId, partnerId)
+        evictRatesCacheAfterCommit(accommodationId)
 
         val existingRates = roomRateRepository.findByRoomIdAndDateIn(roomId, command.rates.keys)
             .associateBy { it.date }
@@ -51,9 +55,31 @@ class RoomRateService(
         return rates.sumOf { it.price }
     }
 
-    private fun verifyRoomOwnership(roomId: Long, partnerId: Long) {
+    private fun verifyRoomOwnership(roomId: Long, partnerId: Long): Long {
         val accommodationId = roomService.getAccommodationId(roomId)
         accommodationService.verifyOwnership(accommodationId, partnerId)
+        return accommodationId
+    }
+
+    private fun evictRatesCacheAfterCommit(accommodationId: Long) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            evictRatesCache(accommodationId)
+            return
+        }
+        TransactionSynchronizationManager.registerSynchronization(object : TransactionSynchronization {
+            override fun afterCommit() {
+                evictRatesCache(accommodationId)
+            }
+        })
+    }
+
+    private fun evictRatesCache(accommodationId: Long) {
+        val cache = cacheManager.getCache("accommodationRates") ?: return
+        val nativeCache = (cache as CaffeineCache).nativeCache
+        val prefix = "$accommodationId:"
+        nativeCache.asMap().keys
+            .filter { it.toString().startsWith(prefix) }
+            .forEach { cache.evict(it) }
     }
 }
 
