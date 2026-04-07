@@ -95,10 +95,10 @@ com.ota
 
 시간 제약으로 구현하지 않았으나, 설계 문서로 확장 가능한 구조를 보여줍니다.
 
-- **Admin API**: 설계 완료 ([admin.md](docs/modules/admin.md))
-- **인증/인가**: Role 기반 접근 제어 설계 ([security.md](docs/architecture/security.md))
+- **Admin API**: 시간 제약으로 미구현. PartnerController(등록/조회)만 존재
+- **인증/인가**: X-User-Id 헤더 기반 소유권 검증만 구현. Role 기반 접근 제어는 미구현
 - **모니터링**: Actuator + 메트릭 설계 ([monitoring.md](docs/architecture/monitoring.md))
-- **이벤트 아키텍처**: ApplicationEvent 기반 설계 ([event.md](docs/architecture/event.md))
+- **이벤트 아키텍처**: ApplicationEvent 기반 구현 완료 ([event.md](docs/architecture/event.md))
 
 ## 설계 문서
 
