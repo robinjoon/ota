@@ -2,7 +2,7 @@
 
 ## 수행 내용
 
-- 과제 요구사항 원문 대비 현재 구현 상태 전수 점검 (필수 6/6 완료 확인)
+- 요구사항 원문 대비 현재 구현 상태 전수 점검 (필수 6/6 완료 확인)
 - 이벤트 아키텍처 타당성 재검토: 기존 설계의 이벤트가 "이벤트를 위한 이벤트"임을 식별하고 폐기
 - 결제(Payment) 모듈 설계 도입: 예약 → 결제 대기(PENDING) → 결제 완료 → 확정(CONFIRMED) 흐름
 - 이벤트 아키텍처를 결제 흐름 기반으로 재설계: 실제 비즈니스 후속 작업이 있는 이벤트만 도입
@@ -116,9 +116,32 @@
 4. 만료 후 늦은 PG 콜백 → InvalidStateException으로 차단
 5. completePayment vs cancelPayment 동시 실행 → 정확히 하나만 성공
 
+## 최종 점검
+
+요구사항 대비 전체 프로젝트를 재점검하고, 설계 문서의 완성도와 타당성을 평가했다.
+
+### 설계 리뷰 및 개선
+
+Claude, Codex(GPT), Sonnet 3개 에이전트로 문서 품질을 병렬 리뷰했다. 공통 지적 사항을 교차 분석하여 반영 여부를 판단했다.
+
+**반영한 항목:**
+- 캐시 stampede 수정: `@CacheEvict(allEntries=true)` → 숙소 단위 선택적 무효화 + `TransactionSynchronization.afterCommit`으로 커밋 후 처리
+- 이벤트 아키텍처 한계 명시: 리스너 실패 시 데이터 불일치 가능성 + 개선 방향(Spring Retry, Outbox, Dead Letter)을 event.md에 추가
+- 아키텍처 문서 보강: overview.md에 모듈 간 트랜잭션 경계 논의, module-dependencies.md에 Search Repository 예외 근거 + 순환 의존 금지 원칙 추가
+- 문서-코드 불일치 수정: README 이벤트 분류 오류, ERD PaymentStatus/version 누락, booking.md `require()` → `InvalidStateException`, PLAN.md deprecated 표시, compliance-review.md 완료 상태 반영
+- room.md에 물리적 객실 배정은 현장 PMS 책임이라는 설계 전제 명시
+- README에 결제 완료 API 엔드포인트 추가, layers/ 문서에 AI 에이전트 가이드 맥락 추가
+- 불필요한 파일 정리: api-spec.md 삭제(SpringDoc으로 대체), study/postgresql-concurrency.md 삭제
+
+**기각한 항목:**
+- monitoring.md 축소: 요구사항에 "모니터링 설계 (구현 불필요, 설계만으로도 가능)"이라고 명시되어 있으므로 현재 수준 유지
+- accommodation.md 생성: 표준 CRUD 모듈로 별도 설계 문서가 필요할 만한 도메인 판단이 없음
+- 성능 테스트: 시간 대비 효과 낮음, 캐싱/인덱스 설계로 대체
+
 ## AI 활용 기록
 
 - 이벤트 설계의 타당성을 Claude와 대화하며 검증. "구독자가 log.info() 한 줄뿐인 이벤트는 도입할 가치가 없다"는 결론을 도출
 - 결제 모듈 도입은 사용자(본인)의 아이디어. Claude가 설계 문서 초안을 작성하고 사용자가 검토·수정
 - 모듈 의존 다이어그램의 코드 대비 검증을 자동화(import 패턴 grep)하여 누락된 의존 2건(BOOKING→RATE, SEARCH→INVENTORY) 발견 및 수정
 - compliance-review.md 작성은 다른 에이전트가 수행. 검토 결과를 Claude와 대조 검증하여 캐싱 관련 오탐(SearchService에 @Cacheable 구현됨)과 Supplier OpenFeign 관련 과잉 지적(의도적 설계 결정)을 식별. 수정 반영 후 코드 대비 재검증 수행
+- 제출 전 최종 점검에서 Codex(GPT), Sonnet, Opus 3개 에이전트로 문서 품질을 병렬 리뷰. 공통 지적 8건을 교차 분석하여 반영/기각 판단. 캐시 stampede 수정은 Codex 리뷰에서 afterCommit 타이밍 문제를 추가 발견하여 2차 수정
